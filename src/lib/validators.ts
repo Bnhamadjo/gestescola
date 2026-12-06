@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CLASS_SHIFT_VALUES } from '@/lib/classShifts';
 
 export const gradeSchema = z.object({
   student_id: z.string().uuid(),
@@ -48,9 +49,9 @@ export const schoolSchema = z.object({
 
 export const classSchema = z.object({
   name: z.string().trim().min(1).max(100),
-  grade_level: z.string().trim().min(1).max(50),
+  grade_level: z.coerce.number().int().positive(),
   academic_year: z.coerce.number().int().min(2020).max(2100),
-  shift: z.string().trim().min(1).max(30),
+  shift: z.enum(CLASS_SHIFT_VALUES),
 });
 
 export const subjectSchema = z.object({
@@ -63,6 +64,32 @@ export const enrollmentSchema = z.object({
   student_id: z.string().uuid(),
   class_id: z.string().uuid(),
   enrollment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+const optionalDate = z.union([
+  z.literal(''),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a data no formato AAAA-MM-DD.'),
+]).optional();
+
+export const studentSchema = z.object({
+  full_name: z.string().trim().min(2, 'Informe o nome completo.').max(200),
+  preferred_name: z.string().trim().max(80).optional(),
+  email: z.union([z.literal(''), z.string().trim().email('E-mail do aluno inválido.')]).optional(),
+  gender: z.string().trim().max(40).optional(),
+  birth_date: optionalDate,
+  birth_place: z.string().trim().max(120).optional(),
+  nationality: z.string().trim().max(80).optional(),
+  identity_document: z.string().trim().max(80).optional(),
+  address: z.string().trim().max(240).optional(),
+  city: z.string().trim().max(100).optional(),
+  guardian_name: z.string().trim().max(160).optional(),
+  guardian_relationship: z.string().trim().max(60).optional(),
+  guardian_phone: z.string().trim().max(40).optional(),
+  guardian_email: z.union([z.literal(''), z.string().trim().email('E-mail do responsável inválido.')]).optional(),
+  emergency_contact_name: z.string().trim().max(160).optional(),
+  emergency_contact_phone: z.string().trim().max(40).optional(),
+  previous_school: z.string().trim().max(160).optional(),
+  notes: z.string().trim().max(2000).optional(),
 });
 
 export const guardianSchema = z.object({

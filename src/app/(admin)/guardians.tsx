@@ -9,6 +9,7 @@ import type { Database } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 
 type Profile = Database['public']['Tables']['profiles']['Row'];
+type Student = Pick<Database['public']['Tables']['students']['Row'], 'id' | 'school_id' | 'full_name' | 'email' | 'active'>;
 type Guardian = Database['public']['Tables']['guardians']['Row'];
 type GuardianListItem = Guardian & { parentName: string; studentName: string };
 
@@ -17,7 +18,7 @@ export default function GuardiansScreen() {
   const profile = useAuthStore((state) => state.profile);
   const schoolId = profile?.school_id ?? null;
   const [parents, setParents] = useState<Profile[]>([]);
-  const [students, setStudents] = useState<Profile[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [links, setLinks] = useState<GuardianListItem[]>([]);
   const [parentSearch, setParentSearch] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
@@ -56,10 +57,9 @@ export default function GuardiansScreen() {
           .eq('role', 'parent')
           .eq('active', true)
           .order('full_name'),
-        getSupabase().from('profiles')
-          .select('id, school_id, role, full_name, email, active')
+        getSupabase().from('students')
+          .select('id, school_id, full_name, email, active')
           .eq('school_id', currentSchoolId)
-          .eq('role', 'student')
           .eq('active', true)
           .order('full_name'),
         getSupabase().from('guardians')

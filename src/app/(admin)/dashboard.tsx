@@ -50,9 +50,8 @@ async function loadDashboardStats(schoolId: string | null): Promise<DashboardSta
   const supabase = getSupabase();
 
   const studentQuery = supabase
-    .from('profiles')
+    .from('students')
     .select('id', { count: 'exact', head: true })
-    .eq('role', 'student')
     .eq('active', true);
   const teacherQuery = supabase
     .from('profiles')

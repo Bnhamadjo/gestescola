@@ -5,6 +5,11 @@ export function formatScore(value: number) {
   return value.toFixed(2).replace('.', ',');
 }
 
+export function formatGradeLevel(value: string | number) {
+  const gradeLevel = String(value).trim();
+  return /^\d+$/.test(gradeLevel) ? `${gradeLevel}.º ano` : gradeLevel;
+}
+
 export function formatFCFA(value: number) {
   if (!Number.isSafeInteger(value)) {
     throw new RangeError('O valor em FCFA deve ser um inteiro seguro.');

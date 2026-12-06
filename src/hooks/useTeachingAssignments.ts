@@ -5,6 +5,7 @@ import type { Database } from '@/types/database';
 type AssignmentRow = Database['public']['Tables']['teaching_assignments']['Row'];
 type SchoolClass = Database['public']['Tables']['classes']['Row'];
 type Subject = Database['public']['Tables']['subjects']['Row'];
+type Student = { id: string; student_number: string; full_name: string; email: string | null };
 
 export type TeachingAssignmentOption = AssignmentRow & {
   class_name: string;
@@ -70,7 +71,7 @@ export function useTeachingAssignments(teacherId: string | null) {
 }
 
 export function useClassRoster(classId: string | null) {
-  const [students, setStudents] = useState<Database['public']['Tables']['profiles']['Row'][]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(Boolean(classId));
   const [error, setError] = useState<string | null>(null);
 
@@ -80,26 +81,20 @@ export function useClassRoster(classId: string | null) {
     let active = true;
 
     async function load() {
-      const { data: enrollments, error: enrollmentError } = await getSupabase()
-        .from('enrollments')
-        .select('student_id')
-        .eq('class_id', currentClassId)
-        .eq('status', 'active');
-      if (enrollmentError) throw enrollmentError;
-      const studentIds = [...new Set((enrollments ?? []).map((item) => item.student_id))];
-      if (studentIds.length === 0) {
-        if (active) setStudents([]);
-        return;
-      }
       const { data, error: profileError } = await getSupabase()
-        .from('profiles')
-        .select('id, school_id, role, full_name, email, active')
-        .in('id', studentIds)
-        .eq('role', 'student')
-        .eq('active', true)
+        .from('gestescola_class_roster')
+        .select('school_id, class_id, student_id, full_name, email, status, student_number')
+        .eq('class_id', currentClassId)
         .order('full_name');
       if (profileError) throw profileError;
-      if (active) setStudents(data ?? []);
+      if (active) {
+        setStudents((data ?? []).map((item) => ({
+          id: item.student_id,
+          student_number: item.student_number,
+          full_name: item.full_name,
+          email: item.email,
+        })));
+      }
     }
 
     void load()

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Can } from '@/components/ui/Can';
 import { InlineMessage } from '@/components/ui/FormControls';
+import { useStudentRecordId } from '@/hooks/useStudentRecordId';
 import { buildTableDocument, exportExcelFile, exportPdfFile, type ExportRow } from '@/lib/exports';
 import { formatScore } from '@/lib/formatters';
 import { getSupabase } from '@/lib/supabase';
@@ -16,7 +17,7 @@ type AverageItem = Average & { subjectName: string };
 export default function StudentGradesScreen() {
   const styles = useThemedStyles(baseStyles);
   const profile = useAuthStore((state) => state.profile);
-  const studentId = profile?.id;
+  const { studentId, loading: studentLoading, error: studentError } = useStudentRecordId(profile?.id ?? null);
   const schoolId = profile?.school_id;
   const [averages, setAverages] = useState<AverageItem[]>([]);
   const [minimumGrade, setMinimumGrade] = useState(10);
@@ -144,10 +145,10 @@ export default function StudentGradesScreen() {
           </TouchableOpacity>
         </View>
 
-        {error && <InlineMessage>{error}</InlineMessage>}
+        {(error || studentError) && <InlineMessage>{error ?? studentError}</InlineMessage>}
         {notice && <InlineMessage variant="success">{notice}</InlineMessage>}
-        {loading && <Text style={styles.muted}>Carregando notas…</Text>}
-        {!loading && !error && averages.length === 0 && (
+        {(loading || studentLoading) && <Text style={styles.muted}>Carregando notas…</Text>}
+        {!loading && !studentLoading && !error && !studentError && averages.length === 0 && (
           <Text style={styles.empty}>Ainda não há notas lançadas para sua conta.</Text>
         )}
         {averages.length > 0 && (

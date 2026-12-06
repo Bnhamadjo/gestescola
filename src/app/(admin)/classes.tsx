@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Can } from '@/components/ui/Can';
-import { InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
+import { ChoiceChips, InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
+import { CLASS_SHIFT_OPTIONS, type ClassShift, formatClassShift } from '@/lib/classShifts';
+import { formatGradeLevel } from '@/lib/formatters';
 import { classSchema } from '@/lib/validators';
 import { getSupabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
@@ -18,7 +20,7 @@ export default function ClassesScreen() {
   const [name, setName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
   const [academicYear, setAcademicYear] = useState(String(new Date().getFullYear()));
-  const [shift, setShift] = useState('Manhã');
+  const [shift, setShift] = useState<ClassShift>('morning');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,9 +108,20 @@ export default function ClassesScreen() {
         <View style={styles.form}>
           <Text style={styles.sectionTitle}>Nova turma</Text>
           <TextField label="Nome" value={name} onChangeText={setName} placeholder="Ex.: 9.º A" />
-          <TextField label="Ano/série" value={gradeLevel} onChangeText={setGradeLevel} placeholder="Ex.: 9.º ano" />
+          <TextField
+            label="Ano/série"
+            value={gradeLevel}
+            onChangeText={setGradeLevel}
+            placeholder="Ex.: 9"
+            keyboardType="number-pad"
+          />
           <TextField label="Ano letivo" value={academicYear} onChangeText={setAcademicYear} keyboardType="number-pad" />
-          <TextField label="Turno" value={shift} onChangeText={setShift} placeholder="Manhã, tarde ou noite" />
+          <ChoiceChips
+            label="Turno"
+            value={shift}
+            options={CLASS_SHIFT_OPTIONS}
+            onChange={setShift}
+          />
           {error && <InlineMessage>{error}</InlineMessage>}
           {notice && <InlineMessage variant="success">{notice}</InlineMessage>}
           <PrimaryButton label="Cadastrar turma" loading={saving} onPress={() => { void createClass(); }} />
@@ -126,7 +139,9 @@ export default function ClassesScreen() {
           <View key={item.id} style={styles.item}>
             <View style={styles.itemCopy}>
               <Text style={styles.itemTitle}>{item.name}</Text>
-              <Text style={styles.muted}>{item.grade_level} · {item.academic_year} · {item.shift}</Text>
+              <Text style={styles.muted}>
+                {formatGradeLevel(item.grade_level)} · {item.academic_year} · {formatClassShift(item.shift)}
+              </Text>
               <Text style={[styles.status, item.active ? styles.active : styles.inactive]}>
                 {item.active ? 'Ativa' : 'Inativa'}
               </Text>

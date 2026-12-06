@@ -47,6 +47,23 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Escola inválida" }, 403);
   }
 
+  let linkedStudentId: string | null = null;
+  if (body.role === "student" && body.student_id !== undefined) {
+    if (typeof body.student_id !== "string") return jsonResponse({ error: "Aluno inválido" }, 400);
+    const { data: student, error: studentLookupError } = await supabase
+      .from("students")
+      .select("id, school_id, profile_id, active")
+      .eq("id", body.student_id)
+      .maybeSingle();
+    if (studentLookupError) return jsonResponse({ error: studentLookupError.message }, 500);
+    if (!student || student.school_id !== body.school_id || student.profile_id || !student.active) {
+      return jsonResponse({ error: "Ficha de aluno inválida ou já vinculada a uma conta" }, 400);
+    }
+    linkedStudentId = student.id;
+  } else if (body.role !== "student" && body.student_id !== undefined) {
+    return jsonResponse({ error: "Apenas uma conta de aluno pode ser vinculada a uma ficha de aluno" }, 400);
+  }
+
   const redirectTo = Deno.env.get("GESTESCOLA_SITE_URL");
   const { data, error } = await supabase.auth.admin.inviteUserByEmail(body.email, {
     redirectTo,
@@ -76,5 +93,37 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: profileErrorOnInsert.message }, 400);
   }
 
-  return jsonResponse({ id: data.user.id, message: "Convite enviado pelo gestEscola" });
+  if (body.role === "student") {
+    const studentWrite = linkedStudentId
+      ? await supabase.from("students")
+        .update({ profile_id: data.user.id, email: body.email })
+        .eq("id", linkedStudentId)
+        .is("profile_id", null)
+        .select("id")
+        .maybeSingle()
+      : await supabase.from("students").insert({
+        id: data.user.id,
+        profile_id: data.user.id,
+        school_id: body.school_id,
+        full_name: body.full_name,
+        email: body.email,
+        active: true,
+      });
+    const studentError = studentWrite.error;
+    if (studentError) {
+      const { error: cleanupError } = await supabase.auth.admin.deleteUser(data.user.id);
+      if (cleanupError) console.error("Falha ao remover usuário após erro no cadastro do aluno", cleanupError);
+      return jsonResponse({ error: studentError.message }, 400);
+    }
+    if (linkedStudentId && !studentWrite.data) {
+      const { error: cleanupError } = await supabase.auth.admin.deleteUser(data.user.id);
+      if (cleanupError) console.error("Falha ao remover usuário após conflito no vínculo", cleanupError);
+      return jsonResponse({ error: "A ficha do aluno já foi vinculada a outra conta" }, 409);
+    }
+  }
+
+  return jsonResponse({
+    id: data.user.id,
+    message: linkedStudentId ? "Convite enviado e ficha do aluno vinculada" : "Convite enviado pelo gestEscola",
+  });
 });

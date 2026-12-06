@@ -9,13 +9,14 @@ import { useAuthStore } from '@/store/authStore';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 import type { Database } from '@/types/database';
 
-type ExportKind = 'students' | 'enrollments' | 'grades' | 'attendance';
+type ExportKind = 'students' | 'enrollments' | 'student-history' | 'grades' | 'attendance';
 type PageResult<T> = { data: T[] | null; error: { message: string } | null };
 const pageSize = 500;
 
 const exportOptions: { kind: ExportKind; label: string; description: string }[] = [
-  { kind: 'students', label: 'Exportar lista de alunos', description: 'Nomes, e-mails e estado das contas ativas e inativas.' },
+  { kind: 'students', label: 'Exportar fichas de alunos', description: 'Identificação, contactos familiares, escola anterior e estado dos alunos.' },
   { kind: 'enrollments', label: 'Exportar matrículas', description: 'Vínculos de alunos às turmas e o respetivo estado.' },
+  { kind: 'student-history', label: 'Exportar histórico dos alunos', description: 'Admissões, transferências, alterações e anotações ligadas a cada ficha.' },
   { kind: 'grades', label: 'Exportar notas', description: 'Avaliações, períodos, pesos e notas lançadas.' },
   { kind: 'attendance', label: 'Exportar frequência', description: 'Registos de presença, atraso, falta e justificativa.' },
 ];
@@ -50,19 +51,42 @@ export default function AdminExportsScreen() {
 
     switch (kind) {
       case 'students': {
-        const rows = await fetchAllPages<Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'full_name' | 'email' | 'active'>>(
-          (from, to) => client.from('profiles')
-            .select('id, full_name, email, active')
+        const rows = await fetchAllPages<Pick<
+          Database['public']['Tables']['students']['Row'],
+          | 'id' | 'school_id' | 'student_number' | 'full_name' | 'preferred_name' | 'email'
+          | 'gender' | 'birth_date' | 'birth_place' | 'nationality' | 'identity_document'
+          | 'address' | 'city' | 'guardian_name' | 'guardian_relationship' | 'guardian_phone'
+          | 'guardian_email' | 'emergency_contact_name' | 'emergency_contact_phone'
+          | 'previous_school' | 'admission_date' | 'active'
+        >>(
+          (from, to) => client.from('students')
+            .select('id, school_id, student_number, full_name, preferred_name, email, gender, birth_date, birth_place, nationality, identity_document, address, city, guardian_name, guardian_relationship, guardian_phone, guardian_email, emergency_contact_name, emergency_contact_phone, previous_school, admission_date, active')
             .eq('school_id', schoolId)
-            .eq('role', 'student')
             .order('full_name')
             .order('id')
             .range(from, to),
         );
         return rows.map((row) => ({
           'ID do aluno': row.id,
+          'Número estudantil': row.student_number,
           Nome: row.full_name,
+          'Nome preferido': row.preferred_name ?? '',
           'E-mail': row.email ?? '',
+          Género: row.gender ?? '',
+          'Data de nascimento': row.birth_date ? formatDate(row.birth_date) : '',
+          'Local de nascimento': row.birth_place ?? '',
+          Nacionalidade: row.nationality ?? '',
+          'Documento de identificação': row.identity_document ?? '',
+          Morada: row.address ?? '',
+          Cidade: row.city ?? '',
+          'Nome do responsável': row.guardian_name ?? '',
+          Parentesco: row.guardian_relationship ?? '',
+          'Telefone do responsável': row.guardian_phone ?? '',
+          'E-mail do responsável': row.guardian_email ?? '',
+          'Contacto de emergência': row.emergency_contact_name ?? '',
+          'Telefone de emergência': row.emergency_contact_phone ?? '',
+          'Escola anterior': row.previous_school ?? '',
+          'Data de admissão': formatDate(row.admission_date),
           Estado: row.active ? 'Ativo' : 'Inativo',
         }));
       }
@@ -81,6 +105,50 @@ export default function AdminExportsScreen() {
           'ID da turma': row.class_id,
           'Data da matrícula': formatDate(row.enrollment_date),
           Estado: row.status,
+        }));
+      }
+      case 'student-history': {
+        const rows = await fetchAllPages<Database['public']['Tables']['student_history']['Row']>(
+          (from, to) => client.from('student_history')
+            .select('id, school_id, student_id, class_id, created_by, event_type, event_date, title, description, created_at')
+            .eq('school_id', schoolId)
+            .order('event_date', { ascending: false })
+            .order('id')
+            .range(from, to),
+        );
+        const studentIds = [...new Set(rows.map((row) => row.student_id))];
+        const classIds = [...new Set(rows.map((row) => row.class_id).filter((id): id is string => Boolean(id)))];
+        const [studentResult, classResult] = await Promise.all([
+          studentIds.length
+            ? client.from('students').select('id, student_number, full_name').in('id', studentIds)
+            : Promise.resolve({ data: [], error: null }),
+          classIds.length
+            ? client.from('classes').select('id, name').in('id', classIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        if (studentResult.error) throw new Error(studentResult.error.message);
+        if (classResult.error) throw new Error(classResult.error.message);
+        const studentLabels = new Map((studentResult.data ?? []).map((item) => [
+          item.id,
+          `${item.full_name} (${item.student_number})`,
+        ]));
+        const classLabels = new Map((classResult.data ?? []).map((item) => [item.id, item.name]));
+        const eventLabels: Record<Database['public']['Tables']['student_history']['Row']['event_type'], string> = {
+          enrollment: 'Matrícula',
+          transfer: 'Transferência',
+          promotion: 'Progressão',
+          status_change: 'Alteração de estado',
+          note: 'Anotação',
+        };
+        return rows.map((row) => ({
+          'ID do histórico': row.id,
+          'ID do aluno': row.student_id,
+          Aluno: studentLabels.get(row.student_id) ?? 'Aluno indisponível',
+          Data: formatDate(row.event_date),
+          Tipo: eventLabels[row.event_type],
+          Título: row.title,
+          Turma: row.class_id ? classLabels.get(row.class_id) ?? 'Turma indisponível' : '',
+          Descrição: row.description ?? '',
         }));
       }
       case 'grades': {

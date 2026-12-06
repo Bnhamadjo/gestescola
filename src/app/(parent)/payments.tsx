@@ -33,7 +33,7 @@ export default function ParentPaymentsScreen() {
         return;
       }
       const { data, error: profileError } = await getSupabase()
-        .from('profiles')
+        .from('students')
         .select('id, full_name')
         .in('id', ids)
         .eq('active', true)

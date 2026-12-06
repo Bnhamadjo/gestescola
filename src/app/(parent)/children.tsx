@@ -9,7 +9,10 @@ import { useAuthStore } from '@/store/authStore';
 import type { Database } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 
-type ChildProfile = Database['public']['Tables']['profiles']['Row'];
+type ChildProfile = Pick<
+  Database['public']['Tables']['students']['Row'],
+  'id' | 'school_id' | 'profile_id' | 'student_number' | 'full_name' | 'email' | 'active'
+>;
 type ChildAverage = Database['public']['Views']['gestescola_student_term_averages']['Row'] & { subjectName: string };
 type ChildAttendance = Database['public']['Views']['gestescola_student_attendance_pct']['Row'] & { className: string };
 type Child = ChildProfile & {
@@ -50,8 +53,8 @@ export default function ChildrenScreen() {
       const studentIds = [...new Set(links.map((link) => link.student_id))];
       const [profileResult, enrollmentResult, averageResult, attendanceResult] = await Promise.all([
         getSupabase()
-          .from('profiles')
-          .select('id, school_id, role, full_name, email, active')
+          .from('students')
+          .select('id, school_id, profile_id, student_number, full_name, email, active')
           .in('id', studentIds)
           .eq('active', true),
         getSupabase()

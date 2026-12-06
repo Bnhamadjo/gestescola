@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Can } from '@/components/ui/Can';
 import { InlineMessage } from '@/components/ui/FormControls';
+import { useStudentRecordId } from '@/hooks/useStudentRecordId';
 import { getSupabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
 import type { Database } from '@/types/database';
@@ -15,7 +16,7 @@ export default function StudentAttendanceScreen() {
   const styles = useThemedStyles(baseStyles);
   const statusStyles = useThemedStyles(baseStatusStyles);
   const profile = useAuthStore((state) => state.profile);
-  const studentId = profile?.id;
+  const { studentId, loading: studentLoading, error: studentError } = useStudentRecordId(profile?.id ?? null);
   const [records, setRecords] = useState<AttendanceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +80,9 @@ export default function StudentAttendanceScreen() {
           </TouchableOpacity>
         </View>
 
-        {error && <InlineMessage>{error}</InlineMessage>}
-        {loading && <Text style={styles.muted}>Carregando frequência…</Text>}
-        {!loading && !error && records.length === 0 && (
+        {(error || studentError) && <InlineMessage>{error ?? studentError}</InlineMessage>}
+        {(loading || studentLoading) && <Text style={styles.muted}>Carregando frequência…</Text>}
+        {!loading && !studentLoading && !error && !studentError && records.length === 0 && (
           <Text style={styles.empty}>Ainda não há registros de frequência.</Text>
         )}
         {records.map((item) => (

@@ -1,3 +1,5 @@
+import type { ClassShift } from '@/lib/classShifts';
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -5,8 +7,59 @@ export type Database = {
     Tables: {
       schools: { Row: { id: string; name: string; cnpj: string | null; address: string | null; phone: string | null; logo_url: string | null; plan: string; active: boolean; min_grade: number; min_attendance: number; grade_edit_days: number; created_at: string }; Insert: { id?: string; name: string; cnpj?: string | null; address?: string | null; phone?: string | null; logo_url?: string | null; plan?: string; active?: boolean; min_grade?: number; min_attendance?: number; grade_edit_days?: number }; Update: { name?: string; cnpj?: string | null; address?: string | null; phone?: string | null; logo_url?: string | null; plan?: string; active?: boolean; min_grade?: number; min_attendance?: number; grade_edit_days?: number }; Relationships: [] };
       profiles: { Row: { id: string; school_id: string | null; role: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent'; full_name: string; email: string | null; active: boolean }; Insert: { id: string; school_id: string | null; role: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent'; full_name: string; email?: string | null; active?: boolean }; Update: { school_id?: string | null; role?: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent'; full_name?: string; email?: string | null; active?: boolean }; Relationships: [] };
+      students: {
+        Row: {
+          id: string; school_id: string; profile_id: string | null; student_number: string;
+          full_name: string; preferred_name: string | null; email: string | null; gender: string | null;
+          birth_date: string | null; birth_place: string | null; nationality: string | null;
+          identity_document: string | null; address: string | null; city: string | null;
+          guardian_name: string | null; guardian_relationship: string | null; guardian_phone: string | null;
+          guardian_email: string | null; emergency_contact_name: string | null;
+          emergency_contact_phone: string | null; previous_school: string | null;
+          admission_date: string; notes: string | null; active: boolean;
+          created_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; school_id: string; profile_id?: string | null; student_number?: string;
+          full_name: string; preferred_name?: string | null; email?: string | null; gender?: string | null;
+          birth_date?: string | null; birth_place?: string | null; nationality?: string | null;
+          identity_document?: string | null; address?: string | null; city?: string | null;
+          guardian_name?: string | null; guardian_relationship?: string | null; guardian_phone?: string | null;
+          guardian_email?: string | null; emergency_contact_name?: string | null;
+          emergency_contact_phone?: string | null; previous_school?: string | null;
+          admission_date?: string; notes?: string | null; active?: boolean;
+        };
+        Update: {
+          profile_id?: string | null; full_name?: string; preferred_name?: string | null;
+          email?: string | null; gender?: string | null; birth_date?: string | null;
+          birth_place?: string | null; nationality?: string | null; identity_document?: string | null;
+          address?: string | null; city?: string | null; guardian_name?: string | null;
+          guardian_relationship?: string | null; guardian_phone?: string | null; guardian_email?: string | null;
+          emergency_contact_name?: string | null; emergency_contact_phone?: string | null;
+          previous_school?: string | null; admission_date?: string; notes?: string | null;
+          active?: boolean;
+        };
+        Relationships: [];
+      };
+      student_history: {
+        Row: {
+          id: string; school_id: string; student_id: string; class_id: string | null;
+          created_by: string | null; event_type: 'enrollment' | 'transfer' | 'promotion' | 'status_change' | 'note';
+          event_date: string; title: string; description: string | null; created_at: string;
+        };
+        Insert: {
+          id?: string; school_id: string; student_id: string; class_id?: string | null;
+          created_by?: string | null; event_type: 'enrollment' | 'transfer' | 'promotion' | 'status_change' | 'note';
+          event_date?: string; title: string; description?: string | null; created_at?: string;
+        };
+        Update: {
+          class_id?: string | null; event_type?: 'enrollment' | 'transfer' | 'promotion' | 'status_change' | 'note';
+          event_date?: string; title?: string; description?: string | null;
+        };
+        Relationships: [];
+      };
       subjects: { Row: { id: string; school_id: string; name: string; code: string | null; workload_hours: number | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; name: string; code?: string | null; workload_hours?: number | null; active?: boolean }; Update: { name?: string; code?: string | null; workload_hours?: number | null; active?: boolean }; Relationships: [] };
-      classes: { Row: { id: string; school_id: string; name: string; grade_level: string; academic_year: number; shift: string; homeroom_teacher_id: string | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; name: string; grade_level: string; academic_year: number; shift: string; homeroom_teacher_id?: string | null; active?: boolean }; Update: { name?: string; grade_level?: string; academic_year?: number; shift?: string; homeroom_teacher_id?: string | null; active?: boolean }; Relationships: [] };
+      classes: { Row: { id: string; school_id: string; name: string; grade_level: string | number; academic_year: number; shift: ClassShift; homeroom_teacher_id: string | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; name: string; grade_level: string | number; academic_year: number; shift: ClassShift; homeroom_teacher_id?: string | null; active?: boolean }; Update: { name?: string; grade_level?: string | number; academic_year?: number; shift?: ClassShift; homeroom_teacher_id?: string | null; active?: boolean }; Relationships: [] };
       teaching_assignments: { Row: { id: string; school_id: string; teacher_id: string; subject_id: string; class_id: string; created_at: string }; Insert: { id?: string; school_id: string; teacher_id: string; subject_id: string; class_id: string }; Update: { teacher_id?: string; subject_id?: string; class_id?: string }; Relationships: [] };
       enrollments: { Row: { id: string; school_id: string; student_id: string; class_id: string; enrollment_date: string; status: 'active' | 'inactive' | 'transferred'; created_at: string }; Insert: { id?: string; school_id: string; student_id: string; class_id: string; enrollment_date?: string; status?: 'active' | 'inactive' | 'transferred' }; Update: { enrollment_date?: string; status?: 'active' | 'inactive' | 'transferred' }; Relationships: [] };
       guardians: { Row: { id: string; parent_id: string; student_id: string; relationship: string; created_at: string }; Insert: { id?: string; parent_id: string; student_id: string; relationship: string }; Update: { relationship?: string }; Relationships: [] };
@@ -19,7 +72,7 @@ export type Database = {
     Views: {
       gestescola_student_term_averages: { Row: { school_id: string; student_id: string; subject_id: string; term: string; weighted_average: number }; Relationships: [] };
       gestescola_student_attendance_pct: { Row: { school_id: string; student_id: string; class_id: string; attendance_pct: number | null }; Relationships: [] };
-      gestescola_class_roster: { Row: { school_id: string; class_id: string; student_id: string; full_name: string; email: string | null; status: string }; Relationships: [] };
+      gestescola_class_roster: { Row: { school_id: string; class_id: string; student_id: string; full_name: string; email: string | null; status: string; student_number: string }; Relationships: [] };
     };
     Functions: {
       auth_school_id: { Args: never; Returns: string };
@@ -27,6 +80,10 @@ export type Database = {
       gestescola_current_date: { Args: never; Returns: string };
       gestescola_finance_students: { Args: never; Returns: { id: string; full_name: string }[] };
       gestescola_finance_can_record_student: { Args: { p_student_id: string; p_school_id: string }; Returns: boolean };
+      gestescola_register_student: { Args: { p_class_id: string; p_enrollment_date: string; p_student: Json }; Returns: string };
+      gestescola_enroll_existing_student: { Args: { p_student_id: string; p_class_id: string; p_enrollment_date: string }; Returns: string };
+      gestescola_deactivate_enrollment: { Args: { p_enrollment_id: string }; Returns: undefined };
+      gestescola_add_student_history: { Args: { p_student_id: string; p_event_date: string; p_title: string; p_description: string }; Returns: string };
     };
     Enums: {
       gestescola_role: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent';

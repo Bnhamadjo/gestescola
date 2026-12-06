@@ -11,7 +11,7 @@ import { useThemedStyles } from '@/theme/useThemedStyles';
 import type { Database } from '@/types/database';
 
 type Payment = Database['public']['Tables']['school_payments']['Row'];
-type Student = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'full_name'>;
+type Student = Pick<Database['public']['Tables']['students']['Row'], 'id' | 'full_name'>;
 type PaymentMethod = Payment['payment_method'];
 
 const paymentMethods: { value: PaymentMethod; label: string }[] = [
@@ -77,10 +77,10 @@ export default function PaymentsScreen() {
       const [studentResult, paymentResult, schoolResult, dateResult] = await Promise.all([
         profile?.role === 'finance'
           ? client.rpc('gestescola_finance_students')
-          : client.from('profiles')
+          : client.from('students')
             .select('id, full_name')
             .eq('school_id', currentSchoolId)
-            .eq('role', 'student')
+            .eq('active', true)
             .order('full_name'),
         client.from('school_payments')
           .select('id, receipt_number, school_id, student_id, amount, currency, payment_method, purpose, payment_date, reference, status, recorded_by, created_at')
