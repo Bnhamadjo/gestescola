@@ -1,0 +1,135 @@
+# gestEscola
+
+gestEscola é um SaaS multi-tenant para gestão de colégios e escolas secundárias, com autenticação, notas, frequência, turmas, matrículas, comunicações e isolamento por escola.
+
+## Stack
+
+- React Native 0.88 + React 19
+- Expo SDK 58 + Expo Router
+- TypeScript strict
+- Supabase Auth, Postgres, RLS, Storage e Edge Functions
+- Zustand, TanStack Query, React Hook Form e Zod
+- NativeWind/Tailwind CSS
+- EAS Build e EAS Submit
+
+## Configuração
+
+1. Crie o projeto Supabase com o nome `gestescola`.
+2. Copie `.env.example` para `.env` (`Copy-Item .env.example .env` no PowerShell) e substitua os valores de exemplo pela Project URL e pela chave `anon`/publishable do Supabase. Nunca use `service_role` no aplicativo.
+3. Reinicie o servidor Expo com `npm run start:clear` para carregar as variáveis. Sem credenciais válidas, o app mostra uma tela de configuração em vez de falhar.
+4. Em um banco novo, execute as migrations em `supabase/migrations/` na ordem 0001 a 0013. Em um banco existente, verifique primeiro o esquema e o histórico: não reaplique as migrations iniciais às cegas, pois elas não são um processo automático de conversão de qualquer esquema legado. A migração `0013_gestescola_superadmin_school_access.sql` completa o acesso do superadmin às escolas e adiciona `grade_edit_days` quando ausente.
+5. Implante as funções `gestescola-create-user` e `gestescola-send-invite`. Reimplante-as após alterações; ambas tratam preflight CORS para clientes web.
+6. Defina `GESTESCOLA_SITE_URL` para a URL de deep link ou web usada no convite.
+7. Crie o primeiro usuário superadmin no Supabase Auth e associe o perfil e as claims `role = super_admin` e `school_id = null`. Esse passo inicial é feito uma única vez pelo operador do projeto.
+8. Entre como superadmin, abra **Gestão do sistema → Escolas**, cadastre cada escola e crie o acesso do respetivo administrador. Defina uma senha inicial forte e entregue-a por um canal seguro. Nenhum e-mail é enviado; o endereço fica marcado como confirmado sem verificação, então confira-o com o administrador antes de criar a conta.
+9. As policies usam as claims protegidas do JWT, não consultam `profiles` para obter o papel. Após qualquer alteração manual de claims, termine a sessão e entre novamente.
+
+## Comandos
+
+```sh
+npm install
+npm run start:clear
+npm run typecheck
+npm run lint
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+npx supabase functions deploy gestescola-create-user --remote=YOUR_PROJECT_REF
+npx supabase functions deploy gestescola-send-invite --remote=YOUR_PROJECT_REF
+npx eas build --profile development --platform android
+npx eas build --profile preview --platform all
+npx eas build --profile production --platform all
+npx eas submit --platform android --profile production
+```
+
+## Regras de negócio
+
+- **RN-01:** isolamento obrigatório por `school_id` e RLS.
+- **RN-02:** uma matrícula ativa por aluno/turma.
+- **RN-03:** notas de 0 a 20, com duas casas decimais.
+- **RN-04:** médias ponderadas calculadas pelas views SQL.
+- **RN-05:** aprovado com média maior ou igual a `min_grade`; recuperação entre 8 e 9,99; abaixo de 8, reprovado.
+- **RN-06:** frequência mínima de 75%; atraso conta como 0,5 falta; justificada não conta.
+- **RN-07:** somente professor com `teaching_assignment` lança notas.
+- **RN-08:** professor registra apenas no dia atual; administrador corrige retroativo.
+- **RN-09:** responsável acessa somente filhos vinculados em `guardians`.
+- **RN-10:** exclusão lógica por `active = false`.
+- **RN-11:** onboarding controlado; superadmin cria diretamente administradores escolares, e os demais perfis são convidados pela escola.
+- **RN-12:** notas ficam imutáveis após 30 dias, salvo edição administrativa com justificativa registrada.
+- **RN-13:** pagamentos são registados manualmente em XOF (FCFA), sem gateway; recibos anulados permanecem no histórico de auditoria.
+- **RN-14:** exportações respeitam escola e papel, e os valores monetários são apresentados em FCFA sem casas decimais.
+- **RN-15:** secretaria gere apenas cadastros de alunos/responsáveis, vínculos e matrículas; finanças gere pagamentos, recibos e exportação financeira, sem acesso a notas ou frequência.
+
+## Matriz RBAC
+
+| Recurso | super_admin | admin | secretaria | finanças | teacher | student | parent |
+|---|---|---|---|---|---|---|---|
+| Escolas | Cria e atribui administradores | Própria | Não gerencia | Não gerencia | Não gerencia | Não gerencia | Não gerencia |
+| Perfis | Todos | Própria escola | Convida alunos/responsáveis | Consulta apenas nomes de alunos para recibos | Própria escola, leitura | Próprio | Próprio |
+| Turmas/matrículas/vínculos | Todas | Gerencia escola | Gere matrículas e vínculos familiares | Não | Consulta atribuídas | Próprio | Filhos |
+| Notas/frequência | Todas | Todas da escola | Não | Não | Atribuições | Próprias | Filhos |
+| Pagamentos | Acesso global por RLS | Regista, anula e exporta na escola | Não | Regista, anula e exporta na escola | Não | Próprios recibos | Recibos dos filhos vinculados |
+| Exportações | Sistema | Registos escolares e financeiro | Não | Apenas financeiras | Não | Boletim próprio | Boletim dos filhos |
+
+## Segurança e publicação
+
+- Nunca inclua `SUPABASE_SERVICE_ROLE_KEY` no app Expo.
+- Configure redirects no Supabase antes de ativar `gestescola-send-invite`.
+- Reimplante `gestescola-send-invite` e `gestescola-create-user` após alterações; ambas tratam preflight CORS para clientes web.
+- `expo-notifications` exige development build ou build EAS.
+- Execute migrations antes do primeiro login.
+- Use HTTPS em produção e habilite secrets de Edge Functions no painel.
+
+## Checklist final
+
+- [ ] Projeto Supabase criado como `gestescola`
+- [ ] Variáveis `EXPO_PUBLIC_GESTESCOLA_*` configuradas
+- [ ] RLS ativada em todas as tabelas
+- [ ] Migrations 0001 a 0013 aplicadas antes de usar os novos cargos
+- [ ] Registos e recibos verificados com perfis de escola, aluno e responsável
+- [ ] Policies revisadas com usuários de todos os perfis
+- [ ] Buckets `gestescola-avatars` e `gestescola-documents` configurados
+- [ ] Edge Functions implantadas
+- [ ] Bundle/package `com.gestescola.app` configurados
+- [ ] Deep link `gestescola://` testado
+- [ ] Build de produção e notificação em development build testados
+
+## Erros comuns a evitar
+
+### Arquitetura
+1. Não omitir `school_id` em tabelas de domínio.
+2. Não confiar apenas no estado do app para autorização.
+3. Não armazenar a chave `service_role` no cliente.
+4. Não fazer exclusão física de registros acadêmicos.
+5. Não calcular média ponderada no app.
+
+### Expo e React Native
+6. Não usar uma chave antiga de ambiente Supabase.
+7. Não redirecionar enquanto `loading` ainda é verdadeiro.
+8. Não usar Expo Go para APIs que exigem development build.
+9. Não esquecer `expo-router/entry` como entrada.
+10. Não esquecer `AsyncStorage` na persistência da sessão.
+11. Não usar links absolutos sem configurar o scheme.
+
+### Supabase
+12. Não habilitar tabelas sem RLS.
+13. Não criar policies com `1=1`.
+14. Não esquecer índices de chaves multi-tenant.
+15. Não permitir `attendance` de outra data no perfil professor.
+16. Não usar seleções `*`; declare campos explícitos.
+17. Não implantar Edge Functions sem validar o usuário chamador.
+18. Não reutilizar a chave anon como service role.
+
+### Negócio
+19. Não aceitar notas fora de 0 a 20.
+20. Não editar notas antigas sem justificativa.
+21. Não permitir responsável sem vínculo em `guardians`.
+22. Não permitir professor sem `teaching_assignment`.
+23. Não contar justificada como falta.
+24. Não considerar atraso como presença integral.
+
+### Publicação
+25. Não publicar antes de testar migrations em ambiente limpo.
+26. Não deixar URLs ou secrets hardcoded.
+27. Não enviar build sem bundle/package do gestEscola.
+28. Não publicar Edge Functions sem secrets configurados.
