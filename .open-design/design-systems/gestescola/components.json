@@ -1,0 +1,110 @@
+{
+  "source": "app",
+  "root": ".",
+  "scannedAt": "2026-12-06T11:54:01.732Z",
+  "frameworks": [
+    "React",
+    "React Native",
+    "Expo"
+  ],
+  "styling": [
+    "NativeWind"
+  ],
+  "components": [
+    {
+      "name": "Can",
+      "file": "src/components/ui/Can.tsx",
+      "variants": {},
+      "props": [
+        "role",
+        "currentRole",
+        "children",
+        "fallback"
+      ],
+      "imports": 12
+    },
+    {
+      "name": "InlineMessage",
+      "file": "src/components/ui/FormControls.tsx",
+      "variants": {},
+      "props": [],
+      "imports": 11
+    },
+    {
+      "name": "PrimaryButton",
+      "file": "src/components/ui/FormControls.tsx",
+      "variants": {},
+      "props": [
+        "label",
+        "onPress",
+        "loading",
+        "disabled"
+      ],
+      "imports": 7
+    },
+    {
+      "name": "TextField",
+      "file": "src/components/ui/FormControls.tsx",
+      "variants": {},
+      "props": [
+        "label",
+        "value",
+        "onChangeText",
+        "placeholder",
+        "keyboardType",
+        "multiline"
+      ],
+      "imports": 7
+    },
+    {
+      "name": "DashboardNavigation",
+      "file": "src/components/ui/DashboardNavigation.tsx",
+      "variants": {},
+      "props": [
+        "title",
+        "subtitle",
+        "actions"
+      ],
+      "imports": 3
+    },
+    {
+      "name": "AnnouncementsManager",
+      "file": "src/components/forms/AnnouncementsManager.tsx",
+      "variants": {},
+      "props": [],
+      "imports": 2
+    },
+    {
+      "name": "ChoiceChips",
+      "file": "src/components/ui/FormControls.tsx",
+      "variants": {},
+      "props": [
+        "label",
+        "value",
+        "options",
+        "onChange"
+      ],
+      "imports": 2
+    }
+  ],
+  "tokens": [
+    {
+      "name": "colors.gestescola.50",
+      "value": "#eef7ff",
+      "source": "tailwind.config.js:9",
+      "kind": "color"
+    },
+    {
+      "name": "colors.gestescola.500",
+      "value": "#2563eb",
+      "source": "tailwind.config.js:10",
+      "kind": "color"
+    },
+    {
+      "name": "colors.gestescola.700",
+      "value": "#1d4ed8",
+      "source": "tailwind.config.js:11",
+      "kind": "color"
+    }
+  ]
+}

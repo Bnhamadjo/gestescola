@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "entryPath": ".open-design/gestescola-app-shell/gestescola-app-shell.html",
+      "title": "Painel UX/UI gestEscola",
+      "skillId": "od:prototype:app-shell",
+      "designSystemId": "user:gestescola",
+      "date": "2026-12-06T12:07:07.053Z",
+      "signature": {
+        "accent": "#2563eb",
+        "bodyFont": "Inter",
+        "theme": "light",
+        "hero": "centred"
+      }
+    }
+  ]
+}

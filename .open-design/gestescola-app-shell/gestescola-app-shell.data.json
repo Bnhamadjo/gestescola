@@ -1,0 +1,28 @@
+{
+  "locale": "pt-PT",
+  "currency": "XOF",
+  "school": {
+    "name": "Escola de Demonstração",
+    "year": "2026/2027"
+  },
+  "metrics": {
+    "students": null,
+    "classes": null,
+    "attendance": null,
+    "payments": null
+  },
+  "recentPayments": [
+    { "id": "DEMO-001", "student": "Amina Balde", "reference": "REF. DEMO-001", "date": "2026-10-28", "amount": 25000, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-002", "student": "Carlos Monteiro", "reference": "REF. DEMO-002", "date": "2026-10-27", "amount": 0, "status": "Pendente", "statusClass": "pending" },
+    { "id": "DEMO-003", "student": "Djenabou Sane", "reference": "REF. DEMO-003", "date": "2026-10-24", "amount": 45000, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-004", "student": "Elias Gomes", "reference": "REF. DEMO-004", "date": "2026-10-22", "amount": 15000, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-005", "student": "Fatima Nascimento", "reference": "REF. DEMO-005", "date": "2026-10-19", "amount": 30000, "status": "Pendente", "statusClass": "pending" },
+    { "id": "DEMO-006", "student": "Guilherme Cassama", "reference": "REF. DEMO-006", "date": "2026-10-17", "amount": 22000, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-007", "student": "Hawa Indjai", "reference": "REF. DEMO-007", "date": "2026-10-14", "amount": 18000, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-008", "student": "Ibrahim Sanha", "reference": "REF. DEMO-008", "date": "2026-10-11", "amount": 50000, "status": "Pendente", "statusClass": "pending" },
+    { "id": "DEMO-009", "student": "Joana da Silva", "reference": "REF. DEMO-009", "date": "2026-10-08", "amount": 12500, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-010", "student": "Kumba Djalo", "reference": "REF. DEMO-010", "date": "2026-10-05", "amount": 0, "status": "Pendente", "statusClass": "pending" },
+    { "id": "DEMO-011", "student": "Lamine Embalo", "reference": "REF. DEMO-011", "date": "2026-10-02", "amount": 35000, "status": "Confirmado", "statusClass": "confirmed" },
+    { "id": "DEMO-012", "student": "Maria da Conceicao Semedo", "reference": "REF. DEMO-012", "date": "2026-09-29", "amount": 1250000, "status": "Confirmado", "statusClass": "confirmed" }
+  ]
+}

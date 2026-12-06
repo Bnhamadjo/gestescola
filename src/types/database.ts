@@ -1,0 +1,37 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      schools: { Row: { id: string; name: string; cnpj: string | null; address: string | null; phone: string | null; logo_url: string | null; plan: string; active: boolean; min_grade: number; min_attendance: number; grade_edit_days: number; created_at: string }; Insert: { id?: string; name: string; cnpj?: string | null; address?: string | null; phone?: string | null; logo_url?: string | null; plan?: string; active?: boolean; min_grade?: number; min_attendance?: number; grade_edit_days?: number }; Update: { name?: string; cnpj?: string | null; address?: string | null; phone?: string | null; logo_url?: string | null; plan?: string; active?: boolean; min_grade?: number; min_attendance?: number; grade_edit_days?: number }; Relationships: [] };
+      profiles: { Row: { id: string; school_id: string | null; role: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent'; full_name: string; email: string | null; active: boolean }; Insert: { id: string; school_id: string | null; role: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent'; full_name: string; email?: string | null; active?: boolean }; Update: { school_id?: string | null; role?: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent'; full_name?: string; email?: string | null; active?: boolean }; Relationships: [] };
+      subjects: { Row: { id: string; school_id: string; name: string; code: string | null; workload_hours: number | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; name: string; code?: string | null; workload_hours?: number | null; active?: boolean }; Update: { name?: string; code?: string | null; workload_hours?: number | null; active?: boolean }; Relationships: [] };
+      classes: { Row: { id: string; school_id: string; name: string; grade_level: string; academic_year: number; shift: string; homeroom_teacher_id: string | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; name: string; grade_level: string; academic_year: number; shift: string; homeroom_teacher_id?: string | null; active?: boolean }; Update: { name?: string; grade_level?: string; academic_year?: number; shift?: string; homeroom_teacher_id?: string | null; active?: boolean }; Relationships: [] };
+      teaching_assignments: { Row: { id: string; school_id: string; teacher_id: string; subject_id: string; class_id: string; created_at: string }; Insert: { id?: string; school_id: string; teacher_id: string; subject_id: string; class_id: string }; Update: { teacher_id?: string; subject_id?: string; class_id?: string }; Relationships: [] };
+      enrollments: { Row: { id: string; school_id: string; student_id: string; class_id: string; enrollment_date: string; status: 'active' | 'inactive' | 'transferred'; created_at: string }; Insert: { id?: string; school_id: string; student_id: string; class_id: string; enrollment_date?: string; status?: 'active' | 'inactive' | 'transferred' }; Update: { enrollment_date?: string; status?: 'active' | 'inactive' | 'transferred' }; Relationships: [] };
+      guardians: { Row: { id: string; parent_id: string; student_id: string; relationship: string; created_at: string }; Insert: { id?: string; parent_id: string; student_id: string; relationship: string }; Update: { relationship?: string }; Relationships: [] };
+      grades: { Row: { id: string; school_id: string; student_id: string; subject_id: string; class_id: string; term: string; assessment_type: string; score: number; weight: number; created_by: string; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; student_id: string; subject_id: string; class_id: string; term: string; assessment_type: string; score: number; weight: number; created_by: string; active?: boolean; created_at?: string }; Update: { score?: number; weight?: number; active?: boolean }; Relationships: [] };
+      attendance: { Row: { id: string; school_id: string; student_id: string; class_id: string; subject_id: string | null; date: string; status: 'present' | 'absent' | 'late' | 'justified'; notes: string | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; student_id: string; class_id: string; subject_id?: string | null; date: string; status: 'present' | 'absent' | 'late' | 'justified'; notes?: string | null; active?: boolean; created_at?: string }; Update: { status?: 'present' | 'absent' | 'late' | 'justified'; notes?: string | null; active?: boolean }; Relationships: [] };
+      school_payments: { Row: { id: string; receipt_number: string; school_id: string; student_id: string; amount: number; currency: 'XOF'; payment_method: 'cash' | 'bank_transfer' | 'mobile_money' | 'check' | 'other'; purpose: string; payment_date: string; reference: string | null; status: 'confirmed' | 'voided'; recorded_by: string; created_at: string }; Insert: { id?: string; school_id: string; student_id: string; amount: number; currency?: 'XOF'; payment_method: 'cash' | 'bank_transfer' | 'mobile_money' | 'check' | 'other'; purpose: string; payment_date?: string; reference?: string | null; status?: 'confirmed' | 'voided'; recorded_by: string }; Update: { status?: 'confirmed' | 'voided' }; Relationships: [] };
+      announcements: { Row: { id: string; school_id: string; author_id: string; title: string; body: string; audience: string; class_id: string | null; active: boolean; created_at: string }; Insert: { id?: string; school_id: string; author_id: string; title: string; body: string; audience: string; class_id?: string | null; active?: boolean }; Update: { title?: string; body?: string; audience?: string; class_id?: string | null; active?: boolean }; Relationships: [] };
+      audit_log: { Row: { id: string; school_id: string | null; actor_id: string | null; table_name: string; record_id: string | null; action: string; payload: Json }; Insert: Record<string, never>; Update: Record<string, never>; Relationships: [] };
+    };
+    Views: {
+      gestescola_student_term_averages: { Row: { school_id: string; student_id: string; subject_id: string; term: string; weighted_average: number }; Relationships: [] };
+      gestescola_student_attendance_pct: { Row: { school_id: string; student_id: string; class_id: string; attendance_pct: number | null }; Relationships: [] };
+      gestescola_class_roster: { Row: { school_id: string; class_id: string; student_id: string; full_name: string; email: string | null; status: string }; Relationships: [] };
+    };
+    Functions: {
+      auth_school_id: { Args: never; Returns: string };
+      auth_role: { Args: never; Returns: string };
+      gestescola_current_date: { Args: never; Returns: string };
+      gestescola_finance_students: { Args: never; Returns: { id: string; full_name: string }[] };
+      gestescola_finance_can_record_student: { Args: { p_student_id: string; p_school_id: string }; Returns: boolean };
+    };
+    Enums: {
+      gestescola_role: 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent';
+      gestescola_attendance_status: 'present' | 'absent' | 'late' | 'justified';
+      gestescola_enrollment_status: 'active' | 'inactive' | 'transferred';
+    };
+  };
+};

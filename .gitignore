@@ -9,6 +9,10 @@ dist/
 web-build/
 expo-env.d.ts
 
+# Generated design checks and Supabase CLI state
+.open-design/.checks/
+supabase/.temp/
+
 # Native
 .kotlin/
 *.orig.*
@@ -31,6 +35,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript

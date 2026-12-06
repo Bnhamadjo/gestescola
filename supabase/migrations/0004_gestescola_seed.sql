@@ -1,0 +1,2 @@
+-- gestEscola · Migration 004 · dados iniciais opcionais
+-- Este arquivo não cria usuários no auth; configure as contas pelo painel ou pela Edge Function.

@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual — SaaS de Gestão Escolar (React Native + Expo + Supabase)</title>
+<style>
+  :root{
+    --primary:#2563eb; --primary-dark:#1e40af; --bg:#ffffff; --bg-soft:#f8fafc;
+    --text:#1e293b; --text-soft:#475569; --border:#e2e8f0; --code-bg:#0f172a;
+    --code-text:#e2e8f0; --warn:#f59e0b; --danger:#dc2626; --ok:#16a34a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    color:var(--text); background:var(--bg); line-height:1.65; font-size:15px;
+  }
+  .layout{display:grid; grid-template-columns:280px 1fr; min-height:100vh;}
+  /* SIDEBAR / TOC */
+  aside{
+    background:var(--bg-soft); border-right:1px solid var(--border);
+    padding:24px 18px; position:sticky; top:0; height:100vh; overflow-y:auto;
+  }
+  aside h1{font-size:15px; color:var(--primary); margin:0 0 4px; letter-spacing:.5px; text-transform:uppercase;}
+  aside .subtitle{font-size:12px; color:var(--text-soft); margin-bottom:20px;}
+  aside ol{padding-left:18px; margin:0; font-size:13px;}
+  aside li{margin:6px 0;}
+  aside a{color:var(--text); text-decoration:none;}
+  aside a:hover{color:var(--primary); text-decoration:underline;}
+  /* CONTENT */
+  main{padding:40px 56px; max-width:980px;}
+  h1{font-size:30px; color:var(--primary-dark); border-bottom:3px solid var(--primary); padding-bottom:10px; margin-top:0;}
+  h2{font-size:22px; color:var(--primary); margin-top:48px; border-bottom:1px solid var(--border); padding-bottom:6px; page-break-after:avoid;}
+  h3{font-size:17px; color:var(--text); margin-top:28px;}
+  h4{font-size:15px; color:var(--primary-dark);}
+  p{color:var(--text-soft);}
+  code{background:#eef2ff; color:var(--primary-dark); padding:2px 6px; border-radius:4px; font-size:13px; font-family:"Fira Code",Consolas,Monaco,monospace;}
+  pre{
+    background:var(--code-bg); color:var(--code-text); padding:16px 18px; border-radius:8px;
+    overflow-x:auto; font-size:13px; line-height:1.55; page-break-inside:avoid;
+    border-left:4px solid var(--primary);
+  }
+  pre code{background:none; color:inherit; padding:0; font-size:13px;}
+  .kw{color:#93c5fd; font-weight:600;} .str{color:#86efac;} .cmt{color:#64748b; font-style:italic;} .num{color:#fcd34d;}
+  table{width:100%; border-collapse:collapse; margin:16px 0; font-size:13.5px; page-break-inside:avoid;}
+  th{background:var(--primary); color:#fff; text-align:left; padding:10px 12px;}
+  td{padding:9px 12px; border-bottom:1px solid var(--border);}
+  tr:nth-child(even) td{background:var(--bg-soft);}
+  .callout{border-left:4px solid var(--primary); background:var(--bg-soft); padding:14px 18px; border-radius:6px; margin:16px 0;}
+  .callout.warn{border-left-color:var(--warn); background:#fffbeb;}
+  .callout.danger{border-left-color:var(--danger); background:#fef2f2;}
+  .callout.ok{border-left-color:var(--ok); background:#f0fdf4;}
+  .callout strong{display:block; margin-bottom:4px;}
+  .badge{display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; color:#fff;}
+  .badge.ok{background:var(--ok);} .badge.warn{background:var(--warn);} .badge.danger{background:var(--danger);}
+  ul,ol{padding-left:22px;}
+  li{margin:4px 0;}
+  .checklist li{list-style:none; position:relative; padding-left:24px;}
+  .checklist li::before{content:"☐"; position:absolute; left:0; color:var(--primary); font-size:16px;}
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media(max-width:900px){
+    .layout{grid-template-columns:1fr;} aside{position:relative; height:auto;}
+    main{padding:24px;} .grid-2{grid-template-columns:1fr;}
+  }
+  @media print{
+    aside{display:none;} main{padding:0; max-width:100%;}
+    body{font-size:11px;}
+    h2{page-break-before:auto;}
+    pre{page-break-inside:avoid; background:#f1f5f9 !important; color:#1e293b !important;}
+    pre code{color:#1e293b !important;} .kw{color:#1d4ed8 !important;} .str{color:#15803d !important;}
+    .cmt{color:#64748b !important;} .num{color:#b45309 !important;}
+    a{color:var(--text); text-decoration:none;}
+  }
+  .footer{margin-top:60px; padding-top:20px; border-top:1px solid var(--border); font-size:12px; color:var(--text-soft);}
+  .file-tag{display:inline-block; background:var(--primary-dark); color:#fff; font-size:11px; padding:2px 8px; border-radius:4px; margin-bottom:8px; font-family:monospace;}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ============ SUMÁRIO LATERAL ============ -->
+<aside>
+  <h1>SaaS Escolar</h1>
+  <div class="subtitle">Manual Técnico Completo v1.0</div>
+  <ol>
+    <li><a href="#visao">Visão Geral</a></li>
+    <li><a href="#stack">Stack Técnica</a></li>
+    <li><a href="#setup">Configuração Inicial</a></li>
+    <li><a href="#estrutura">Estrutura de Pastas</a></li>
+    <li><a href="#banco">Banco de Dados (SQL)</a></li>
+    <li><a href="#regras">Regras de Negócio</a></li>
+    <li><a href="#rls">Segurança e RLS</a></li>
+    <li><a href="#auth">Autenticação</a></li>
+    <li><a href="#rbac">Controle de Acesso</a></li>
+    <li><a href="#modulos">Módulos Funcionais</a></li>
+    <li><a href="#edge">Edge Functions</a></li>
+    <li><a href="#erros">Erros Comuns</a></li>
+    <li><a href="#testes">Testes</a></li>
+    <li><a href="#deploy">Deploy</a></li>
+    <li><a href="#checklist">Checklist Final</a></li>
+  </ol>
+</aside>
+
+<!-- ============ CONTEÚDO ============ -->
+<main>
+
+<h1>Manual Completo — SaaS de Gestão de Escola Secundária</h1>
+<p><strong>Stack:</strong> React Native · TypeScript · Expo Go · Supabase · Expo Router · Zustand · React Hook Form + Zod</p>
+<p><strong>Público-alvo:</strong> desenvolvedores que vão construir e operar a plataforma multi-tenant.</p>
+
+<!-- ============ 1. VISÃO GERAL ============ -->
+<h2 id="visao">1. Visão Geral</h2>
+<p>Plataforma SaaS multi-escola onde cada colégio (tenant) possui dados isolados. Um único app mobile atende alunos, professores, pais e administradores — cada um vendo apenas o que lhe compete.</p>
+
+<h3>1.1 Perfis de usuário</h3>
+<table>
+  <thead><tr><th>Perfil</th><th>Responsabilidades</th><th>Rotas</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge danger">super_admin</span></td><td>Gerencia escolas clientes, planos, suporte</td><td><code>/(admin)/schools</code></td></tr>
+    <tr><td><span class="badge warn">admin</span></td><td>Cadastra usuários, turmas, disciplinas</td><td><code>/(admin)/*</code></td></tr>
+    <tr><td><span class="badge ok">teacher</span></td><td>Notas, presenças, comunicados das suas turmas</td><td><code>/(teacher)/*</code></td></tr>
+    <tr><td><span class="badge ok">student</span></td><td>Consulta notas, presenças, boletim</td><td><code>/(student)/*</code></td></tr>
+    <tr><td><span class="badge ok">parent</span></td><td>Acompanha filhos vinculados</td><td><code>/(parent)/*</code></td></tr>
+  </tbody>
+</table>
+
+<h3>1.2 Módulos</h3>
+<ul>
+  <li>Autenticação + multi-tenant</li>
+  <li>Cadastro de escolas, turmas, disciplinas, usuários</li>
+  <li>Matrícula de alunos e vínculo com responsáveis</li>
+  <li>Lançamento de notas com escala 0–20</li>
+  <li>Controle de presença (presente / ausente / atrasado / justificado)</li>
+  <li>Boletim, frequência e situação final</li>
+  <li>Comunicados segmentados</li>
+</ul>
+
+<!-- ============ 2. STACK ============ -->
+<h2 id="stack">2. Stack Técnica</h2>
+<table>
+  <thead><tr><th>Camada</th><th>Tecnologia</th><th>Por quê</th></tr></thead>
+  <tbody>
+    <tr><td>Mobile</td><td>React Native + TypeScript</td><td>Cross-platform + tipagem forte</td></tr>
+    <tr><td>Framework</td><td>Expo SDK 51+ / Expo Router</td><td>Dev rápido, OTA updates, file-based routing</td></tr>
+    <tr><td>Backend</td><td>Supabase (Postgres + Auth + Storage)</td><td>BaaS maduro, RLS nativo, sem escrever servidor</td></tr>
+    <tr><td>Estado</td><td>Zustand + TanStack Query</td><td>Simples + cache de rede robusto</td></tr>
+    <tr><td>Formulários</td><td>React Hook Form + Zod</td><td>Validação tipada compartilhada com o banco</td></tr>
+    <tr><td>Estilo</td><td>NativeWind (Tailwind)</td><td>Consistência visual e produtividade</td></tr>
+    <tr><td>Notificações</td><td>expo-notifications (dev build)</td><td>Não funciona no Expo Go</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <strong>⚠️ Limitação do Expo Go</strong>
+  Notificações push, biometria avançada, Stripe/RevenueCat e qualquer lib nativa exigem <em>Development Build</em> (<code>eas build --profile development</code>). No MVP (auth, notas, presença) o Expo Go basta.
+</div>
+
+<!-- ============ 3. SETUP ============ -->
+<h2 id="setup">3. Configuração Inicial</h2>
+
+<h3>3.1 Criar projeto</h3>
+<pre><code><span class="cmt"># Cria app Expo com TS + Expo Router</span>
+npx create-expo-app@latest school-saas --template expo-template-blank-typescript
+cd school-saas
+
+<span class="cmt"># Dependências de navegação e UI</span>
+npx expo install expo-router react-native-safe-area-context react-native-screens \
+  expo-linking expo-constants expo-status-bar
+
+<span class="cmt"># Supabase + persistência de sessão</span>
+npx expo install @supabase/supabase-js @react-native-async-storage/async-storage
+
+<span class="cmt"># Estado, formulários, validação</span>
+npm i zustand @tanstack/react-query react-hook-form zod @hookform/resolvers
+
+<span class="cmt"># Estilo</span>
+npm i nativewind tailwindcss</code></pre>
+
+<h3>3.2 Ajustar <code>package.json</code></h3>
+<pre><code>{
+  <span class="str">"main"</span>: <span class="str">"expo-router/entry"</span>,
+  <span class="str">"scripts"</span>: {
+    <span class="str">"start"</span>: <span class="str">"expo start"</span>,
+    <span class="str">"start:clear"</span>: <span class="str">"expo start -c"</span>,
+    <span class="str">"android"</span>: <span class="str">"expo start --android"</span>,
+    <span class="str">"ios"</span>: <span class="str">"expo start --ios"</span>
+  }
+}</code></pre>
+
+<h3>3.3 <code>app.json</code></h3>
+<pre><code>{
+  <span class="str">"expo"</span>: {
+    <span class="str">"name"</span>: <span class="str">"School SaaS"</span>,
+    <span class="str">"slug"</span>: <span class="str">"school-saas"</span>,
+    <span class="str">"scheme"</span>: <span class="str">"schoolsaas"</span>,
+    <span class="str">"version"</span>: <span class="str">"1.0.0"</span>,
+    <span class="str">"orientation"</span>: <span class="str">"portrait"</span>,
+    <span class="str">"userInterfaceStyle"</span>: <span class="str">"automatic"</span>,
+    <span class="str">"plugins"</span>: [<span class="str">"expo-router"</span>],
+    <span class="str">"experiments"</span>: { <span class="str">"typedRoutes"</span>: <span class="kw">true</span> }
+  }
+}</code></pre>
+
+<h3>3.4 <code>.env</code> (nunca versionar)</h3>
+<pre><code>EXPO_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6...</code></pre>
+
+<div class="callout danger">
+  <strong>🚫 Nunca exponha a <code>service_role</code> key</strong>
+  Ela ignora RLS. Use apenas em Edge Functions (variável de ambiente do lado servidor). Jamais em <code>EXPO_PUBLIC_*</code>.
+</div>
+
+<!-- ============ 4. ESTRUTURA ============ -->
+<h2 id="estrutura">4. Estrutura de Pastas</h2>
+<pre><code>school-saas/
+├── src/
+│   ├── app/
+│   │   ├── (auth)/              <span class="cmt"># rotas públicas</span>
+│   │   │   ├── _layout.tsx
+│   │   │   ├── login.tsx
+│   │   │   └── forgot-password.tsx
+│   │   ├── (admin)/
+│   │   │   ├── _layout.tsx
+│   │   │   ├── dashboard.tsx
+│   │   │   ├── users.tsx
+│   │   │   ├── classes.tsx
+│   │   │   └── subjects.tsx
+│   │   ├── (teacher)/
+│   │   │   ├── _layout.tsx
+│   │   │   ├── dashboard.tsx
+│   │   │   ├── grades.tsx
+│   │   │   └── attendance.tsx
+│   │   ├── (student)/
+│   │   │   ├── _layout.tsx
+│   │   │   ├── dashboard.tsx
+│   │   │   ├── grades.tsx
+│   │   │   └── attendance.tsx
+│   │   ├── (parent)/
+│   │   │   └── dashboard.tsx
+│   │   ├── _layout.tsx          <span class="cmt"># layout raiz</span>
+│   │   └── +not-found.tsx
+│   ├── components/
+│   │   ├── ui/                  <span class="cmt"># Button, Input, Card</span>
+│   │   └── forms/
+│   ├── lib/
+│   │   ├── supabase.ts
+│   │   └── validators.ts
+│   ├── hooks/
+│   │   ├── useAuth.ts
+│   │   └── useRole.ts
+│   ├── store/
+│   │   └── authStore.ts
+│   └── types/
+│       └── database.ts          <span class="cmt"># gerado pelo supabase gen types</span>
+├── supabase/
+│   ├── migrations/
+│   └── functions/
+│       └── create-user/
+│           └── index.ts
+├── .env
+├── app.json
+├── tsconfig.json
+└── package.json</code></pre>
+
+<!-- ============ 5. BANCO ============ -->
+<h2 id="banco">5. Banco de Dados (SQL completo)</h2>
+<p>Execute no <strong>SQL Editor</strong> do Supabase, na ordem.</p>
+
+<h3>5.1 Esquema</h3>
+<pre><code><span class="cmt">-- Extensão para UUID</span>
+create extension if not exists <span class="str">"uuid-ossp"</span>;
+
+<span class="cmt">-- ESCOLAS (tenants)</span>
+create table schools (
+  id uuid primary key default uuid_generate_v4(),
+  name text not null,
+  cnpj text unique,
+  address text,
+  phone text,
+  logo_url text,
+  plan text default <span class="str">'basic'</span> check (plan in (<span class="str">'basic'</span>,<span class="str">'pro'</span>,<span class="str">'enterprise'</span>)),
+  min_grade numeric(4,2) default 10,
+  min_attendance numeric(5,2) default 75,
+  active boolean default true,
+  created_at timestamptz default now()
+);
+
+<span class="cmt">-- PERFIS (1:1 com auth.users)</span>
+create table profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  school_id uuid references schools(id) on delete cascade,
+  role text not null check (role in (<span class="str">'super_admin'</span>,<span class="str">'admin'</span>,<span class="str">'teacher'</span>,<span class="str">'student'</span>,<span class="str">'parent'</span>)),
+  full_name text not null,
+  email text,
+  phone text,
+  birth_date date,
+  avatar_url text,
+  active boolean default true,
+  created_at timestamptz default now()
+);
+
+<span class="cmt">-- DISCIPLINAS</span>
+create table subjects (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  name text not null,
+  code text,
+  workload_hours int default 0,
+  unique(school_id, name)
+);
+
+<span class="cmt">-- TURMAS</span>
+create table classes (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  name text not null,
+  grade_level int not null,
+  academic_year int not null,
+  shift text check (shift in (<span class="str">'morning'</span>,<span class="str">'afternoon'</span>,<span class="str">'evening'</span>)),
+  homeroom_teacher_id uuid references profiles(id),
+  active boolean default true,
+  unique(school_id, name, academic_year)
+);
+
+<span class="cmt">-- ATRIBUIÇÃO PROFESSOR × DISCIPLINA × TURMA</span>
+create table teaching_assignments (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  teacher_id uuid not null references profiles(id) on delete cascade,
+  subject_id uuid not null references subjects(id) on delete cascade,
+  class_id uuid not null references classes(id) on delete cascade,
+  unique(teacher_id, subject_id, class_id)
+);
+
+<span class="cmt">-- MATRÍCULAS</span>
+create table enrollments (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  student_id uuid not null references profiles(id) on delete cascade,
+  class_id uuid not null references classes(id) on delete cascade,
+  enrollment_date date default current_date,
+  status text default <span class="str">'active'</span> check (status in (<span class="str">'active'</span>,<span class="str">'transferred'</span>,<span class="str">'dropped'</span>,<span class="str">'graduated'</span>)),
+  unique(student_id, class_id)
+);
+
+<span class="cmt">-- RESPONSÁVEIS (N:N pai ↔ aluno)</span>
+create table guardians (
+  id uuid primary key default uuid_generate_v4(),
+  parent_id uuid not null references profiles(id) on delete cascade,
+  student_id uuid not null references profiles(id) on delete cascade,
+  relationship text,
+  unique(parent_id, student_id)
+);
+
+<span class="cmt">-- NOTAS</span>
+create table grades (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  student_id uuid not null references profiles(id) on delete cascade,
+  subject_id uuid not null references subjects(id) on delete cascade,
+  class_id uuid not null references classes(id) on delete cascade,
+  term int not null check (term between 1 and 4),
+  assessment_type text check (assessment_type in (<span class="str">'exam'</span>,<span class="str">'quiz'</span>,<span class="str">'assignment'</span>,<span class="str">'project'</span>)),
+  score numeric(4,2) check (score &gt;= 0 and score &lt;= 20),
+  weight numeric(3,2) default 1,
+  created_by uuid references profiles(id),
+  created_at timestamptz default now()
+);
+
+<span class="cmt">-- PRESENÇA</span>
+create table attendance (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  student_id uuid not null references profiles(id) on delete cascade,
+  class_id uuid not null references classes(id) on delete cascade,
+  subject_id uuid references subjects(id),
+  date date not null default current_date,
+  status text not null check (status in (<span class="str">'present'</span>,<span class="str">'absent'</span>,<span class="str">'late'</span>,<span class="str">'justified'</span>)),
+  notes text,
+  unique(student_id, class_id, subject_id, date)
+);
+
+<span class="cmt">-- COMUNICADOS</span>
+create table announcements (
+  id uuid primary key default uuid_generate_v4(),
+  school_id uuid not null references schools(id) on delete cascade,
+  author_id uuid references profiles(id),
+  title text not null,
+  body text not null,
+  audience text default <span class="str">'all'</span> check (audience in (<span class="str">'all'</span>,<span class="str">'teachers'</span>,<span class="str">'students'</span>,<span class="str">'parents'</span>,<span class="str">'class'</span>)),
+  class_id uuid references classes(id),
+  created_at timestamptz default now()
+);
+
+<span class="cmt">-- ÍNDICES essenciais</span>
+create index idx_profiles_school on profiles(school_id);
+create index idx_classes_school on classes(school_id);
+create index idx_grades_student on grades(student_id);
+create index idx_grades_class_subject on grades(class_id, subject_id);
+create index idx_attendance_student_date on attendance(student_id, date);
+create index idx_enrollments_class on enrollments(class_id);</code></pre>
+
+<h3>5.2 View de médias</h3>
+<pre><code>create or replace view student_term_averages as
+select student_id, subject_id, class_id, term,
+       round(sum(score * weight) / nullif(sum(weight),0), 2) as average
+from grades
+group by student_id, subject_id, class_id, term;</code></pre>
+
+<!-- ============ 6. REGRAS ============ -->
+<h2 id="regras">6. Regras de Negócio</h2>
+
+<h3>RN-01 — Isolamento multi-tenant</h3>
+<p>Cada usuário (exceto <code>super_admin</code>) pertence a exatamente uma escola. Toda query filtra por <code>school_id</code>. RLS reforça no banco, mesmo se o app tentar burlar.</p>
+
+<h3>RN-02 — Uma matrícula por aluno/turma</h3>
+<p><code>UNIQUE(student_id, class_id)</code>. Transferência interna = atualizar <code>status</code> da antiga para <code>'transferred'</code> e criar nova linha.</p>
+
+<h3>RN-03 — Nota de 0 a 20</h3>
+<p>Validação dupla: <code>CHECK (0 ≤ score ≤ 20)</code> no Postgres + Zod no app.</p>
+
+<h3>RN-04 — Média ponderada</h3>
+<p>Fórmula: <code>Σ(nota × peso) / Σ(pesos)</code>. Calculada <strong>sempre na view SQL</strong>, nunca no app, para evitar divergências.</p>
+
+<h3>RN-05 — Aprovação</h3>
+<ul>
+  <li>Média ≥ <code>min_grade</code> (padrão 10) → <strong>Aprovado</strong></li>
+  <li>8 ≤ Média &lt; 10 → <strong>Recuperação</strong></li>
+  <li>Média &lt; 8 → <strong>Reprovado</strong></li>
+  <li>Frequência mínima 75% — atraso conta 0,5 falta, justificada não conta</li>
+</ul>
+
+<h3>RN-06 — Só o professor da turma lança notas</h3>
+<p>Validado via RLS com <code>teaching_assignments</code>. Admin pode tudo na própria escola; ninguém edita a de outra escola.</p>
+
+<h3>RN-07 — Presença só do dia</h3>
+<p>Professor registra/edita apenas a data atual (ou janela de 48h). Correções retroativas = admin.</p>
+
+<h3>RN-08 — Pai pode ter N filhos</h3>
+<p>Tabela <code>guardians</code> (N:N). RLS permite ao pai ver dados só dos filhos vinculados.</p>
+
+<h3>RN-09 — Exclusão lógica</h3>
+<p>Usuários/turmas nunca são <code>DELETE</code> físico — só <code>active = false</code>. Histórico escolar é obrigatório por lei em muitos países.</p>
+
+<h3>RN-10 — Auditoria mínima</h3>
+<p>Toda nota guarda <code>created_by</code> + <code>created_at</code>. Fase 2: trigger <code>AFTER UPDATE</code> em <code>audit_log</code>.</p>
+
+<h3>RN-11 — Onboarding só por convite</h3>
+<p>Aluno/professor não se autoregistra. Admin convida via <code>supabase.auth.admin.inviteUserByEmail</code> em Edge Function.</p>
+
+<!-- ============ 7. RLS ============ -->
+<h2 id="rls">7. Segurança e RLS</h2>
+
+<h3>7.1 Ativar em tudo</h3>
+<pre><code>alter table schools enable row level security;
+alter table profiles enable row level security;
+alter table classes enable row level security;
+alter table subjects enable row level security;
+alter table teaching_assignments enable row level security;
+alter table enrollments enable row level security;
+alter table guardians enable row level security;
+alter table grades enable row level security;
+alter table attendance enable row level security;
+alter table announcements enable row level security;</code></pre>
+
+<h3>7.2 Função auxiliar (evita recursão em <code>profiles</code>)</h3>
+<pre><code>create or replace function auth_school_id()
+returns uuid language sql stable as $$
+  select school_id from profiles where id = auth.uid()
+$$;</code></pre>
+
+<h3>7.3 Políticas principais</h3>
+<pre><code><span class="cmt">-- Perfis: ver apenas da própria escola</span>
+create policy <span class="str">"read_school_profiles"</span> on profiles for select
+using (school_id = auth_school_id() or id = auth.uid());
+
+<span class="cmt">-- Admin gerencia perfis da própria escola</span>
+create policy <span class="str">"admin_manage_profiles"</span> on profiles for all
+using (
+  exists (select 1 from profiles p
+          where p.id = auth.uid() and p.role = <span class="str">'admin'</span>
+            and p.school_id = profiles.school_id)
+);
+
+<span class="cmt">-- Aluno vê suas notas</span>
+create policy <span class="str">"student_read_own_grades"</span> on grades for select
+using (student_id = auth.uid());
+
+<span class="cmt">-- Responsável vê notas dos filhos</span>
+create policy <span class="str">"parent_read_child_grades"</span> on grades for select
+using (
+  exists (select 1 from guardians g
+          where g.parent_id = auth.uid() and g.student_id = grades.student_id)
+);
+
+<span class="cmt">-- Professor vê notas das suas turmas/disciplinas</span>
+create policy <span class="str">"teacher_read_grades"</span> on grades for select
+using (
+  exists (select 1 from teaching_assignments ta
+          where ta.teacher_id = auth.uid()
+            and ta.class_id = grades.class_id
+            and ta.subject_id = grades.subject_id)
+);
+
+<span class="cmt">-- Professor INSERE notas só nas suas turmas</span>
+create policy <span class="str">"teacher_insert_grades"</span> on grades for insert
+with check (
+  exists (select 1 from teaching_assignments ta
+          where ta.teacher_id = auth.uid()
+            and ta.class_id = grades.class_id
+            and ta.subject_id = grades.subject_id)
+);
+
+<span class="cmt">-- Presença só hoje (professor)</span>
+create policy <span class="str">"teacher_attendance_today"</span> on attendance for insert
+with check (
+  date = current_date
+  and exists (select 1 from teaching_assignments ta
+              where ta.teacher_id = auth.uid() and ta.class_id = attendance.class_id)
+);</code></pre>
+
+<h3>7.4 Testar RLS</h3>
+<pre><code><span class="cmt">-- Simula usuário logado</span>
+set local role authenticated;
+set local request.jwt.claims = <span class="str">'{"sub":"UUID_DO_USUARIO"}'</span>;
+select * from grades;  <span class="cmt">-- deve retornar só o permitido</span></code></pre>
+
+<!-- ============ 8. AUTH ============ -->
+<h2 id="auth">8. Autenticação</h2>
+
+<h3>8.1 <span class="file-tag">src/lib/supabase.ts</span></h3>
+<pre><code><span class="kw">import</span> AsyncStorage <span class="kw">from</span> <span class="str">'@react-native-async-storage/async-storage'</span>;
+<span class="kw">import</span> { createClient } <span class="kw">from</span> <span class="str">'@supabase/supabase-js'</span>;
+
+<span class="kw">export const</span> supabase = createClient(
+  process.env.EXPO_PUBLIC_SUPABASE_URL!,
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
+  {
+    auth: {
+      storage: AsyncStorage,
+      autoRefreshToken: <span class="kw">true</span>,
+      persistSession: <span class="kw">true</span>,
+      detectSessionInUrl: <span class="kw">false</span>,
+    },
+  }
+);</code></pre>
+
+<h3>8.2 <span class="file-tag">src/store/authStore.ts</span></h3>
+<pre><code><span class="kw">import</span> { create } <span class="kw">from</span> <span class="str">'zustand'</span>;
+<span class="kw">import</span> { Session } <span class="kw">from</span> <span class="str">'@supabase/supabase-js'</span>;
+
+<span class="kw">type</span> Profile = {
+  id: string;
+  school_id: string | <span class="kw">null</span>;
+  role: <span class="str">'super_admin'</span> | <span class="str">'admin'</span> | <span class="str">'teacher'</span> | <span class="str">'student'</span> | <span class="str">'parent'</span>;
+  full_name: string;
+  email: string | <span class="kw">null</span>;
+};
+
+<span class="kw">type</span> AuthState = {
+  session: Session | <span class="kw">null</span>;
+  profile: Profile | <span class="kw">null</span>;
+  loading: boolean;
+  setSession: (s: Session | <span class="kw">null</span>) =&gt; <span class="kw">void</span>;
+  setProfile: (p: Profile | <span class="kw">null</span>) =&gt; <span class="kw">void</span>;
+  setLoading: (b: boolean) =&gt; <span class="kw">void</span>;
+  reset: () =&gt; <span class="kw">void</span>;
+};
+
+<span class="kw">export const</span> useAuthStore = create&lt;AuthState&gt;((set) =&gt; ({
+  session: <span class="kw">null</span>,
+  profile: <span class="kw">null</span>,
+  loading: <span class="kw">true</span>,
+  setSession: (session) =&gt; set({ session }),
+  setProfile: (profile) =&gt; set({ profile }),
+  setLoading: (loading) =&gt; set({ loading }),
+  reset: () =&gt; set({ session: <span class="kw">null</span>, profile: <span class="kw">null</span>, loading: <span class="kw">false</span> }),
+}));</code></pre>
+
+<h3>8.3 <span class="file-tag">src/hooks/useAuth.ts</span></h3>
+<pre><code><span class="kw">import</span> { useEffect } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { supabase } <span class="kw">from</span> <span class="str">'@/lib/supabase'</span>;
+<span class="kw">import</span> { useAuthStore } <span class="kw">from</span> <span class="str">'@/store/authStore'</span>;
+
+<span class="kw">export function</span> useAuth() {
+  <span class="kw">const</span> { setSession, setProfile, setLoading } = useAuthStore();
+
+  useEffect(() =&gt; {
+    <span class="kw">async function</span> loadProfile(userId: string) {
+      <span class="kw">const</span> { data, error } = <span class="kw">await</span> supabase
+        .from(<span class="str">'profiles'</span>)
+        .select(<span class="str">'id, school_id, role, full_name, email'</span>)
+        .eq(<span class="str">'id'</span>, userId)
+        .single();
+      <span class="kw">if</span> (error) { console.error(error); setLoading(<span class="kw">false</span>); <span class="kw">return</span>; }
+      setProfile(data);
+      setLoading(<span class="kw">false</span>);
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) =&gt; {
+      setSession(session);
+      <span class="kw">if</span> (session?.user) loadProfile(session.user.id);
+      <span class="kw">else</span> setLoading(<span class="kw">false</span>);
+    });
+
+    <span class="kw">const</span> { data: sub } = supabase.auth.onAuthStateChange((_e, session) =&gt; {
+      setSession(session);
+      <span class="kw">if</span> (session?.user) loadProfile(session.user.id);
+      <span class="kw">else</span> { setProfile(<span class="kw">null</span>); setLoading(<span class="kw">false</span>); }
+    });
+
+    <span class="kw">return</span> () =&gt; sub.subscription.unsubscribe();
+  }, []);
+}</code></pre>
+
+<h3>8.4 <span class="file-tag">src/app/_layout.tsx</span></h3>
+<pre><code><span class="kw">import</span> { Stack, useRouter, useSegments } <span class="kw">from</span> <span class="str">'expo-router'</span>;
+<span class="kw">import</span> { useEffect } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { ActivityIndicator, View } <span class="kw">from</span> <span class="str">'react-native'</span>;
+<span class="kw">import</span> { useAuth } <span class="kw">from</span> <span class="str">'@/hooks/useAuth'</span>;
+<span class="kw">import</span> { useAuthStore } <span class="kw">from</span> <span class="str">'@/store/authStore'</span>;
+
+<span class="kw">const</span> HOME: Record&lt;string, string&gt; = {
+  admin: <span class="str">'/(admin)/dashboard'</span>,
+  teacher: <span class="str">'/(teacher)/dashboard'</span>,
+  student: <span class="str">'/(student)/dashboard'</span>,
+  parent: <span class="str">'/(parent)/dashboard'</span>,
+  super_admin: <span class="str">'/(admin)/dashboard'</span>,
+};
+
+<span class="kw">export default function</span> RootLayout() {
+  useAuth();
+  <span class="kw">const</span> { session, profile, loading } = useAuthStore();
+  <span class="kw">const</span> segments = useSegments();
+  <span class="kw">const</span> router = useRouter();
+
+  useEffect(() =&gt; {
+    <span class="kw">if</span> (loading) <span class="kw">return</span>;
+    <span class="kw">const</span> inAuth = segments[0] === <span class="str">'(auth)'</span>;
+
+    <span class="kw">if</span> (!session &amp;&amp; !inAuth) router.replace(<span class="str">'/login'</span>);
+    <span class="kw">else if</span> (session &amp;&amp; profile &amp;&amp; inAuth) {
+      router.replace(HOME[profile.role] <span class="kw">as any</span>);
+    }
+  }, [session, profile, loading, segments]);
+
+  <span class="kw">if</span> (loading) {
+    <span class="kw">return</span> (
+      &lt;View style={{ flex: 1, justifyContent: <span class="str">'center'</span>, alignItems: <span class="str">'center'</span> }}&gt;
+        &lt;ActivityIndicator size=<span class="str">"large"</span> /&gt;
+      &lt;/View&gt;
+    );
+  }
+
+  <span class="kw">return</span> &lt;Stack screenOptions={{ headerShown: <span class="kw">false</span> }} /&gt;;
+}</code></pre>
+
+<div class="callout warn">
+  <strong>⚠️ Loop de redirecionamento</strong>
+  Só redirecione após <code>loading === false</code>. Sem isso, o app cai em loop quando o perfil ainda não carregou.
+</div>
+
+<!-- ============ 9. RBAC ============ -->
+<h2 id="rbac">9. Controle de Acesso (RBAC)</h2>
+
+<h3>9.1 Componente <span class="file-tag">src/components/ui/Can.tsx</span></h3>
+<pre><code><span class="kw">import</span> { useAuthStore } <span class="kw">from</span> <span class="str">'@/store/authStore'</span>;
+
+<span class="kw">export function</span> Can({ role, children }: { role: string[]; children: React.ReactNode }) {
+  <span class="kw">const</span> userRole = useAuthStore((s) =&gt; s.profile?.role);
+  <span class="kw">if</span> (!userRole || !role.includes(userRole)) <span class="kw">return null</span>;
+  <span class="kw">return</span> &lt;&gt;{children}&lt;/&gt;;
+}</code></pre>
+
+<h3>9.2 Uso</h3>
+<pre><code>&lt;Can role={[<span class="str">'admin'</span>, <span class="str">'super_admin'</span>]}&gt;
+  &lt;Button title=<span class="str">"Criar turma"</span> onPress={...} /&gt;
+&lt;/Can&gt;</code></pre>
+
+<h3>9.3 Matriz de permissões</h3>
+<table>
+  <thead><tr><th>Ação</th><th>super_admin</th><th>admin</th><th>teacher</th><th>student</th><th>parent</th></tr></thead>
+  <tbody>
+    <tr><td>Criar escola</td><td>✅</td><td>❌</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Criar usuário</td><td>✅</td><td>✅</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Criar turma</td><td>✅</td><td>✅</td><td>❌</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Lançar nota</td><td>❌</td><td>✅</td><td>✅*</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Ver notas</td><td>❌</td><td>✅</td><td>✅*</td><td>✅</td><td>✅**</td></tr>
+    <tr><td>Presença</td><td>❌</td><td>✅</td><td>✅*</td><td>❌</td><td>❌</td></tr>
+  </tbody>
+</table>
+<p style="font-size:12px;">* apenas turmas/disciplinas atribuídas &nbsp; ** apenas filhos vinculados</p>
+
+<!-- ============ 10. MÓDULOS ============ -->
+<h2 id="modulos">10. Módulos Funcionais</h2>
+
+<h3>10.1 Login — <span class="file-tag">src/app/(auth)/login.tsx</span></h3>
+<pre><code><span class="kw">import</span> { useState } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { View, Text, TextInput, Button, Alert } <span class="kw">from</span> <span class="str">'react-native'</span>;
+<span class="kw">import</span> { supabase } <span class="kw">from</span> <span class="str">'@/lib/supabase'</span>;
+
+<span class="kw">export default function</span> Login() {
+  <span class="kw">const</span> [email, setEmail] = useState(<span class="str">''</span>);
+  <span class="kw">const</span> [password, setPassword] = useState(<span class="str">''</span>);
+  <span class="kw">const</span> [loading, setLoading] = useState(<span class="kw">false</span>);
+
+  <span class="kw">async function</span> handleLogin() {
+    setLoading(<span class="kw">true</span>);
+    <span class="kw">const</span> { error } = <span class="kw">await</span> supabase.auth.signInWithPassword({ email, password });
+    setLoading(<span class="kw">false</span>);
+    <span class="kw">if</span> (error) Alert.alert(<span class="str">'Erro'</span>, <span class="str">'E-mail ou senha inválidos.'</span>);
+    <span class="cmt">// redirecionamento é feito pelo _layout.tsx</span>
+  }
+
+  <span class="kw">return</span> (
+    &lt;View style={{ padding: 24, gap: 12 }}&gt;
+      &lt;Text style={{ fontSize: 24 }}&gt;Entrar&lt;/Text&gt;
+      &lt;TextInput placeholder=<span class="str">"E-mail"</span> value={email} onChangeText={setEmail} autoCapitalize=<span class="str">"none"</span> /&gt;
+      &lt;TextInput placeholder=<span class="str">"Senha"</span> value={password} onChangeText={setPassword} secureTextEntry /&gt;
+      &lt;Button title={loading ? <span class="str">'...'</span> : <span class="str">'Entrar'</span>} onPress={handleLogin} disabled={loading} /&gt;
+    &lt;/View&gt;
+  );
+}</code></pre>
+
+<h3>10.2 Lançar notas — <span class="file-tag">src/app/(teacher)/grades.tsx</span></h3>
+<pre><code><span class="kw">import</span> { useEffect, useState } <span class="kw">from</span> <span class="str">'react'</span>;
+<span class="kw">import</span> { View, Text, TextInput, Button, FlatList } <span class="kw">from</span> <span class="str">'react-native'</span>;
+<span class="kw">import</span> { supabase } <span class="kw">from</span> <span class="str">'@/lib/supabase'</span>;
+<span class="kw">import</span> { z } <span class="kw">from</span> <span class="str">'zod'</span>;
+
+<span class="kw">const</span> gradeSchema = z.number().min(0).max(20);
+
+<span class="kw">export default function</span> GradesScreen({ classId, subjectId, term }: { classId: string; subjectId: string; term: number }) {
+  <span class="kw">const</span> [students, setStudents] = useState&lt;any[]&gt;([]);
+  <span class="kw">const</span> [scores, setScores] = useState&lt;Record&lt;string, string&gt;&gt;({});
+
+  useEffect(() =&gt; {
+    supabase
+      .from(<span class="str">'enrollments'</span>)
+      .select(<span class="str">'student_id, profiles!enrollments_student_id_fkey(full_name)'</span>)
+      .eq(<span class="str">'class_id'</span>, classId)
+      .eq(<span class="str">'status'</span>, <span class="str">'active'</span>)
+      .then(({ data }) =&gt; setStudents(data ?? []));
+  }, [classId]);
+
+  <span class="kw">async function</span> save(studentId: string) {
+    <span class="kw">const</span> value = Number(scores[studentId]);
+    <span class="kw">const</span> parsed = gradeSchema.safeParse(value);
+    <span class="kw">if</span> (!parsed.success) <span class="kw">return</span> alert(<span class="str">'Nota deve estar entre 0 e 20'</span>);
+
+    <span class="kw">const</span> { error } = <span class="kw">await</span> supabase.from(<span class="str">'grades'</span>).insert({
+      student_id: studentId, class_id: classId, subject_id: subjectId,
+      term, score: parsed.data, assessment_type: <span class="str">'exam'</span>,
+    });
+    <span class="kw">if</span> (error) alert(<span class="str">'Erro: '</span> + error.message);
+    <span class="kw">else</span> alert(<span class="str">'Nota salva!'</span>);
+  }
+
+  <span class="kw">return</span> (
+    &lt;FlatList
+      data={students}
+      keyExtractor={(i) =&gt; i.student_id}
+      renderItem={({ item }) =&gt; (
+        &lt;View style={{ flexDirection: <span class="str">'row'</span>, padding: 12, gap: 8 }}&gt;
+          &lt;Text style={{ flex: 1 }}&gt;{item.profiles.full_name}&lt;/Text&gt;
+          &lt;TextInput
+            keyboardType=<span class="str">"numeric"</span>
+            value={scores[item.student_id] ?? <span class="str">''</span>}
+            onChangeText={(v) =&gt; setScores({ ...scores, [item.student_id]: v })}
+            style={{ width: 60, borderWidth: 1 }}
+          /&gt;
+          &lt;Button title=<span class="str">"Salvar"</span> onPress={() =&gt; save(item.student_id)} /&gt;
+        &lt;/View&gt;
+      )}
+    /&gt;
+  );
+}</code></pre>
+
+<h3>10.3 Presença</h3>
+<pre><code><span class="kw">async function</span> markAttendance(studentId: string, classId: string, status: <span class="str">'present'</span>|<span class="str">'absent'</span>|<span class="str">'late'</span>|<span class="str">'justified'</span>) {
+  <span class="kw">await</span> supabase.from(<span class="str">'attendance'</span>).upsert({
+    student_id: studentId,
+    class_id: classId,
+    date: <span class="kw">new</span> Date().toISOString().slice(0,10),
+    status,
+  }, { onConflict: <span class="str">'student_id,class_id,subject_id,date'</span> });
+}</code></pre>
+
+<h3>10.4 Boletim do aluno</h3>
+<pre><code><span class="kw">async function</span> loadBoletim(studentId: string) {
+  <span class="kw">const</span> { data } = <span class="kw">await</span> supabase
+    .from(<span class="str">'student_term_averages'</span>)
+    .select(<span class="str">'term, average, subject_id, subjects(name)'</span>)
+    .eq(<span class="str">'student_id'</span>, studentId)
+    .order(<span class="str">'term'</span>);
+  <span class="kw">return</span> data;
+}</code></pre>
+
+<!-- ============ 11. EDGE ============ -->
+<h2 id="edge">11. Edge Functions</h2>
+
+<h3>11.1 Criar usuário — <span class="file-tag">supabase/functions/create-user/index.ts</span></h3>
+<pre><code><span class="kw">import</span> { createClient } <span class="kw">from</span> <span class="str">'https://esm.sh/@supabase/supabase-js@2'</span>;
+
+Deno.serve(<span class="kw">async</span> (req) =&gt; {
+  <span class="kw">const</span> auth = req.headers.get(<span class="str">'Authorization'</span>)!;
+  <span class="kw">const</span> userClient = createClient(
+    Deno.env.get(<span class="str">'SUPABASE_URL'</span>)!,
+    Deno.env.get(<span class="str">'SUPABASE_ANON_KEY'</span>)!,
+    { global: { headers: { Authorization: auth } } }
+  );
+
+  <span class="kw">const</span> { data: { user } } = <span class="kw">await</span> userClient.auth.getUser();
+  <span class="kw">if</span> (!user) <span class="kw">return new</span> Response(<span class="str">'Unauthorized'</span>, { status: 401 });
+
+  <span class="cmt">// Verificar se é admin</span>
+  <span class="kw">const</span> { data: profile } = <span class="kw">await</span> userClient
+    .from(<span class="str">'profiles'</span>).select(<span class="str">'role, school_id'</span>).eq(<span class="str">'id'</span>, user.id).single();
+  <span class="kw">if</span> (profile?.role !== <span class="str">'admin'</span>) <span class="kw">return new</span> Response(<span class="str">'Forbidden'</span>, { status: 403 });
+
+  <span class="kw">const</span> admin = createClient(
+    Deno.env.get(<span class="str">'SUPABASE_URL'</span>)!,
+    Deno.env.get(<span class="str">'SUPABASE_SERVICE_ROLE_KEY'</span>)!  <span class="cmt">// só aqui!</span>
+  );
+
+  <span class="kw">const</span> { email, full_name, role } = <span class="kw">await</span> req.json();
+
+  <span class="kw">const</span> { data: created, error } = <span class="kw">await</span> admin.auth.admin.createUser({
+    email, password: crypto.randomUUID().slice(0, 12),
+    email_confirm: <span class="kw">true</span>,
+    user_metadata: { full_name, role },
+  });
+  <span class="kw">if</span> (error) <span class="kw">return new</span> Response(JSON.stringify(error), { status: 400 });
+
+  <span class="kw">await</span> admin.from(<span class="str">'profiles'</span>).insert({
+    id: created.user.id,
+    school_id: profile.school_id,
+    role, full_name, email,
+  });
+
+  <span class="kw">return new</span> Response(JSON.stringify({ id: created.user.id }), { status: 201 });
+});</code></pre>
+
+<h3>11.2 Deploy</h3>
+<pre><code><span class="cmt"># instalar CLI</span>
+npm i -g supabase
+supabase login
+supabase link --project-ref SEU_REF
+supabase functions deploy create-user</code></pre>
+
+<!-- ============ 12. ERROS ============ -->
+<h2 id="erros">12. Erros Comuns e Como Evitá-los</h2>
+
+<h3>12.1 Arquitetura</h3>
+<table>
+  <thead><tr><th>#</th><th>Erro</th><th>Prevenção</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Chave <code>service_role</code> no app</td><td>Só em Edge Function; nunca em <code>EXPO_PUBLIC_*</code></td></tr>
+    <tr><td>2</td><td>RLS desabilitado em produção</td><td>Ativar + testar com JWT simulado</td></tr>
+    <tr><td>3</td><td>Redirecionar antes de carregar <code>profile</code></td><td>Aguardar <code>loading === false</code></td></tr>
+    <tr><td>4</td><td>Multi-tenant sem índice em <code>school_id</code></td><td>Índices em todas as FKs usadas em filtro</td></tr>
+    <tr><td>5</td><td>Delete físico em usuários</td><td>Usar <code>active = false</code></td></tr>
+    <tr><td>6</td><td>Média calculada no app</td><td>View SQL como fonte de verdade</td></tr>
+    <tr><td>7</td><td>Constantes hardcoded</td><td><code>.env</code> + EAS Secrets</td></tr>
+  </tbody>
+</table>
+
+<h3>12.2 Expo / React Native</h3>
+<table>
+  <thead><tr><th>#</th><th>Erro</th><th>Prevenção</th></tr></thead>
+  <tbody>
+    <tr><td>8</td><td><code>react-native-firebase</code> no Expo Go</td><td>Dev build ou <code>expo-notifications</code></td></tr>
+    <tr><td>9</td><td>Expo Router não acha rotas</td><td><code>main = "expo-router/entry"</code> no <code>package.json</code></td></tr>
+    <tr><td>10</td><td>SafeArea quebrada no iPhone</td><td><code>react-native-safe-area-context</code> no root</td></tr>
+    <tr><td>11</td><td>Splash não desaparece</td><td><code>SplashScreen.hideAsync()</code> após auth</td></tr>
+    <tr><td>12</td><td>Erro "Unable to resolve module"</td><td><code>npx expo start -c</code></td></tr>
+    <tr><td>13</td><td>Tela branca após navegação</td><td><code>ErrorBoundary</code> no root</td></tr>
+  </tbody>
+</table>
+
+<h3>12.3 Supabase</h3>
+<table>
+  <thead><tr><th>#</th><th>Erro</th><th>Prevenção</th></tr></thead>
+  <tbody>
+    <tr><td>14</td><td>Sessão expira e app trava</td><td><code>autoRefreshToken: true</code> + listener <code>AppState</code></td></tr>
+    <tr><td>15</td><td><code>getSession</code> retorna null no boot</td><td>Escutar <code>onAuthStateChange</code> antes</td></tr>
+    <tr><td>16</td><td>Upsert falha com constraint</td><td>Conferir <code>onConflict</code></td></tr>
+    <tr><td>17</td><td>Timezone errado em presença</td><td>Usar coluna <code>date</code> (não <code>timestamptz</code>)</td></tr>
+    <tr><td>18</td><td>Edge Function retorna 401</td><td>Validar header <code>Authorization</code></td></tr>
+  </tbody>
+</table>
+
+<h3>12.4 Negócio</h3>
+<table>
+  <thead><tr><th>#</th><th>Erro</th><th>Prevenção</th></tr></thead>
+  <tbody>
+    <tr><td>19</td><td>Aluno em 2 turmas no mesmo ano</td><td>Constraint + validação no cadastro</td></tr>
+    <tr><td>20</td><td>Nota &gt; 20 por falta de validação</td><td>CHECK no banco + Zod no app</td></tr>
+    <tr><td>21</td><td>Pai vê aluno de outra família</td><td>RLS via <code>guardians</code></td></tr>
+    <tr><td>22</td><td>Professor edita turma alheia</td><td>RLS com <code>teaching_assignments</code></td></tr>
+    <tr><td>23</td><td>Frequência calculada errada</td><td>Regra explícita: atraso = 0,5 falta</td></tr>
+  </tbody>
+</table>
+
+<h3>12.5 Publicação</h3>
+<table>
+  <thead><tr><th>#</th><th>Erro</th><th>Prevenção</th></tr></thead>
+  <tbody>
+    <tr><td>24</td><td>Ícone/splash genéricos</td><td>Personalizar em <code>app.json</code> (1024×1024)</td></tr>
+    <tr><td>25</td><td>Rejeição por dados sensíveis</td><td>Política de privacidade + LGPD</td></tr>
+    <tr><td>26</td><td>OTA quebra app em produção</td><td>Testar em <code>staging</code> primeiro</td></tr>
+    <tr><td>27</td><td>Sem versão mínima suportada</td><td><code>runtimeVersion</code> no EAS</td></tr>
+  </tbody>
+</table>
+
+<!-- ============ 13. TESTES ============ -->
+<h2 id="testes">13. Testes</h2>
+
+<h3>13.1 Unitário (Jest + Zod)</h3>
+<pre><code><span class="kw">import</span> { gradeSchema } <span class="kw">from</span> <span class="str">'@/lib/validators'</span>;
+
+test(<span class="str">'rejeita nota acima de 20'</span>, () =&gt; {
+  expect(gradeSchema.safeParse(25).success).toBe(<span class="kw">false</span>);
+});
+
+test(<span class="str">'média ponderada'</span>, () =&gt; {
+  <span class="kw">const</span> notas = [{s:10,w:1},{s:15,w:1},{s:20,w:2}];
+  <span class="kw">const</span> media = notas.reduce((acc,n)=&gt;acc+n.s*n.w,0) / notas.reduce((a,n)=&gt;a+n.w,0);
+  expect(media).toBe(16.25);
+});</code></pre>
+
+<h3>13.2 Casos obrigatórios</h3>
+<ul>
+  <li>Login inválido → mensagem amigável</li>
+  <li>Aluno acessa rota de admin → bloqueado</li>
+  <li>Professor lança nota 25 → rejeitado</li>
+  <li>Professor lança nota em turma alheia → RLS nega</li>
+  <li>Pai tenta ver aluno não vinculado → RLS nega</li>
+</ul>
+
+<!-- ============ 14. DEPLOY ============ -->
+<h2 id="deploy">14. Deploy</h2>
+
+<h3>14.1 <span class="file-tag">eas.json</span></h3>
+<pre><code>{
+  <span class="str">"build"</span>: {
+    <span class="str">"development"</span>: { <span class="str">"developmentClient"</span>: <span class="kw">true</span>, <span class="str">"distribution"</span>: <span class="str">"internal"</span> },
+    <span class="str">"preview"</span>: { <span class="str">"distribution"</span>: <span class="str">"internal"</span> },
+    <span class="str">"production"</span>: { <span class="str">"autoIncrement"</span>: <span class="kw">true</span> }
+  },
+  <span class="str">"submit"</span>: { <span class="str">"production"</span>: {} }
+}</code></pre>
+
+<h3>14.2 Comandos</h3>
+<pre><code>npm i -g eas-cli
+eas login
+eas build:configure
+
+<span class="cmt"># Secrets (nunca versionar)</span>
+eas secret:create --name EXPO_PUBLIC_SUPABASE_URL --value <span class="str">"https://..."</span>
+eas secret:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <span class="str">"eyJ..."</span>
+
+<span class="cmt"># Build + envio às lojas</span>
+eas build --platform all --profile production
+eas submit --platform ios
+eas submit --platform android
+
+<span class="cmt"># Atualização OTA</span>
+eas update --branch production --message <span class="str">"fix: média"</span></code></pre>
+
+<!-- ============ 15. CHECKLIST ============ -->
+<h2 id="checklist">15. Checklist Final de Produção</h2>
+<ul class="checklist">
+  <li>RLS ativado em todas as tabelas</li>
+  <li>Índices em todas as FKs usadas em filtros</li>
+  <li>Nenhuma chave <code>service_role</code> no app</li>
+  <li><code>.env</code> no <code>.gitignore</code></li>
+  <li>Política de privacidade publicada</li>
+  <li>Termos de uso publicados</li>
+  <li>LGPD/GDPR: exclusão de conta funcional</li>
+  <li>Backup automático do Postgres</li>
+  <li>Logs de erro (Sentry)</li>
+  <li>Analytics (PostHog / Amplitude)</li>
+  <li>Testes E2E passando nos 5 fluxos críticos</li>
+  <li>Ícone, splash, screenshots prontos</li>
+  <li>Versão mínima do app definida</li>
+  <li>Canal <code>staging</code> separado do <code>production</code></li>
+  <li>Suporte (e-mail ou chat in-app)</li>
+  <li>Documentação de onboarding para escolas</li>
+  <li>Contrato SaaS com cláusula de retenção</li>
+  <li>Acessibilidade: <code>accessibilityLabel</code> em botões críticos</li>
+  <li>Cache offline de leitura (React Query persist)</li>
+</ul>
+
+<!-- ============ RODAPÉ ============ -->
+<div class="footer">
+  <p><strong>Manual v1.0</strong> — SaaS de Gestão Escolar · React Native + Expo + Supabase · TypeScript</p>
+  <p>Gerado em <span id="date"></span>. Para salvar como PDF: <kbd>Ctrl</kbd>+<kbd>P</kbd> → Destino: <em>Salvar como PDF</em> → ativar "Gráficos em segundo plano" → Salvar.</p>
+</div>
+
+</main>
+</div>
+
+<script>
+  document.getElementById('date').textContent = new Date().toLocaleDateString('pt-BR');
+</script>
+
+</body>
+</html>

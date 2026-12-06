@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "kind": "html",
+  "title": "Painel UX/UI gestEscola",
+  "entry": ".open-design/gestescola-app-shell/gestescola-app-shell.html",
+  "renderer": "html",
+  "status": "complete",
+  "exports": [
+    "html",
+    "standalone",
+    "site",
+    "png",
+    "jpeg",
+    "pdf"
+  ],
+  "supportingFiles": [
+    ".open-design/gestescola-app-shell/gestescola-app-shell.data.json"
+  ],
+  "createdAt": "2026-12-06T12:07:07.045Z",
+  "updatedAt": "2026-12-06T12:07:07.045Z",
+  "sourceSkillId": "od:prototype:app-shell",
+  "designSystemId": "user:gestescola",
+  "metadata": {
+    "brief": {
+      "text": "Redesenhar o gestEscola mobile-first com temas claro/escuro, FCFA/XOF, pagamentos manuais e exportações PDF/Excel de acordo com o perfil.",
+      "answers": {
+        "task": "A whole flow (several linked screens)",
+        "platform": "Android",
+        "density": "Medium"
+      },
+      "assumptions": [
+        "Manter o azul do gestEscola e definir tokens semânticos para claro/escuro.",
+        "Tema inicial segue a preferência do dispositivo, com opção manual claro/escuro.",
+        "FCFA significa XOF: mostrar FCFA sem casas decimais e usar separador de milhar por espaço, sem conversão.",
+        "Pagamentos são lançados manualmente; sem integração com gateway nesta etapa.",
+        "Exports respeitam o perfil e o escopo escolar informados; PDF para boletim/recibo e Excel para dados tabulares."
+      ]
+    },
+    "critique": {
+      "verdict": "polish",
+      "findings": [
+        {
+          "area": "states",
+          "fix": "Adicionar uma ação clara para abrir os pagamentos; filtros só devem ser prometidos quando estiverem disponíveis na tela.",
+          "where": "Estado “Lista extensa”",
+          "problem": "Informa que os filtros devem ser usados, mas não oferece nenhum filtro ou outra ação visível."
+        }
+      ],
+      "at": "2026-12-06T12:07:07.043Z",
+      "checkRunId": "2026-12-06T12-04-36"
+    }
+  }
+}
