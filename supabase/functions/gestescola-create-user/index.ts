@@ -66,6 +66,7 @@ Deno.serve(async (req) => {
     .select("id")
     .eq("id", schoolId)
     .eq("active", true)
+    .eq("lifecycle_status", "active")
     .maybeSingle();
   if (schoolError) return jsonResponse({ error: schoolError.message }, 500);
   if (!school) return jsonResponse({ error: "Escola não encontrada ou inativa" }, 404);

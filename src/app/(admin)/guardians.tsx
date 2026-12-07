@@ -31,7 +31,7 @@ export default function GuardiansScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const schoolError = !schoolId
-    ?     'Esta conta não está associada a uma escola. O cadastro de vínculos precisa de uma conta da escola.'
+    ? 'Esta conta não está associada a uma escola. O cadastro de vínculos precisa de uma conta da escola.'
     : null;
 
   const filteredParents = useMemo(() => {
@@ -46,7 +46,6 @@ export default function GuardiansScreen() {
 
   useEffect(() => {
     if (!schoolId) return;
-
     const currentSchoolId = schoolId;
     let active = true;
     async function load() {
@@ -103,14 +102,34 @@ export default function GuardiansScreen() {
       setError(parsed.error.issues[0]?.message ?? 'Selecione o responsável, o aluno e informe o vínculo.');
       return;
     }
+    if (
+      !parents.some((item) => item.id === parsed.data.parent_id)
+      || !students.some((item) => item.id === parsed.data.student_id)
+    ) {
+      setError('Selecione um responsável e um aluno da lista desta escola.');
+      return;
+    }
 
     setSaving(true);
     try {
-      const { error: saveError } = await getSupabase().from('guardians').insert(parsed.data);
+      const client = getSupabase();
+      const { data: authorizedSchoolId, error: authorizationError } = await client.rpc('auth_school_id');
+      if (authorizationError) throw new Error(authorizationError.message);
+      if (!authorizedSchoolId || authorizedSchoolId !== schoolId) {
+        setError('A conta não tem acesso ativo à escola selecionada. Termine sessão e entre novamente ou contacte o superadmin.');
+        return;
+      }
+
+      const { error: saveError } = await client.from('guardians').insert(parsed.data);
       if (saveError) {
-        setError(saveError.code === '23505'
+        const message = saveError.code === '23505'
           ? 'Este responsável já está vinculado a este aluno.'
-          : saveError.message);
+          : saveError.code === '23503'
+            ? 'O responsável ou o aluno já não está disponível nesta escola. Atualize a lista e tente novamente.'
+            : saveError.code === '42501'
+              ? 'A sessão não tem autorização para criar este vínculo. Verifique a escola e o perfil da conta.'
+              : saveError.message;
+        setError(message);
         return;
       }
 
@@ -139,28 +158,46 @@ export default function GuardiansScreen() {
 
         <View style={styles.form}>
           <Text style={styles.sectionTitle}>Novo vínculo</Text>
-          <TextField label="Buscar responsável" value={parentSearch} onChangeText={setParentSearch} placeholder="Digite o nome" />
+          <TextField
+            label="Buscar responsável"
+            value={parentSearch}
+            onChangeText={(value) => { setParentSearch(value); setParentId(''); }}
+            placeholder="Digite o nome"
+          />
           {filteredParents.map((item) => (
             <TouchableOpacity
               key={item.id}
               accessibilityRole="button"
-              onPress={() => setParentId(item.id)}
+              accessibilityState={{ selected: parentId === item.id }}
+              onPress={() => { setParentId(item.id); setParentSearch(item.full_name); }}
               style={[styles.option, parentId === item.id && styles.optionSelected]}
             >
               <Text style={[styles.optionText, parentId === item.id && styles.optionTextSelected]}>{item.full_name}</Text>
             </TouchableOpacity>
           ))}
-          <TextField label="Buscar aluno" value={studentSearch} onChangeText={setStudentSearch} placeholder="Digite o nome" />
+          {parentSearch.trim() && filteredParents.length === 0 && (
+            <Text style={styles.muted}>Nenhum responsável corresponde à pesquisa.</Text>
+          )}
+          <TextField
+            label="Buscar aluno"
+            value={studentSearch}
+            onChangeText={(value) => { setStudentSearch(value); setStudentId(''); }}
+            placeholder="Digite o nome"
+          />
           {filteredStudents.map((item) => (
             <TouchableOpacity
               key={item.id}
               accessibilityRole="button"
-              onPress={() => setStudentId(item.id)}
+              accessibilityState={{ selected: studentId === item.id }}
+              onPress={() => { setStudentId(item.id); setStudentSearch(item.full_name); }}
               style={[styles.option, studentId === item.id && styles.optionSelected]}
             >
               <Text style={[styles.optionText, studentId === item.id && styles.optionTextSelected]}>{item.full_name}</Text>
             </TouchableOpacity>
           ))}
+          {studentSearch.trim() && filteredStudents.length === 0 && (
+            <Text style={styles.muted}>Nenhum aluno corresponde à pesquisa.</Text>
+          )}
           <TextField
             label="Parentesco ou vínculo"
             value={relationship}

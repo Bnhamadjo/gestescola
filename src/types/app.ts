@@ -1,3 +1,5 @@
+import type { SchoolLifecycleStatus } from '@/lib/schoolLifecycle';
+
 export type AppRole = 'super_admin' | 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent';
 
 export type Profile = {
@@ -6,4 +8,5 @@ export type Profile = {
   role: AppRole;
   full_name: string;
   email: string | null;
+  school_lifecycle_status?: SchoolLifecycleStatus | 'unavailable';
 };

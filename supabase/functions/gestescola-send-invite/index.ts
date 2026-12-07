@@ -47,6 +47,16 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Escola inválida" }, 403);
   }
 
+  const { data: school, error: schoolError } = await supabase
+    .from("schools")
+    .select("id")
+    .eq("id", body.school_id)
+    .eq("active", true)
+    .eq("lifecycle_status", "active")
+    .maybeSingle();
+  if (schoolError) return jsonResponse({ error: schoolError.message }, 500);
+  if (!school) return jsonResponse({ error: "Instituição inativa ou indisponível" }, 403);
+
   let linkedStudentId: string | null = null;
   if (body.role === "student" && body.student_id !== undefined) {
     if (typeof body.student_id !== "string") return jsonResponse({ error: "Aluno inválido" }, 400);

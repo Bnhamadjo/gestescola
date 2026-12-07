@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Can } from '@/components/ui/Can';
 import { InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
+import { getSchoolLifecycleLabel, SCHOOL_LIFECYCLE_OPTIONS, type SchoolLifecycleStatus } from '@/lib/schoolLifecycle';
 import { getSupabase } from '@/lib/supabase';
 import { schoolAdminCreationSchema, schoolSchema } from '@/lib/validators';
 import { useAuthStore } from '@/store/authStore';
@@ -10,6 +11,13 @@ import type { Database } from '@/types/database';
 
 type School = Database['public']['Tables']['schools']['Row'];
 type SchoolAdmin = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'school_id' | 'full_name' | 'email' | 'active'>;
+
+const lifecycleActionLabels: Record<SchoolLifecycleStatus, string> = {
+  active: 'Reativar instituição',
+  hibernated: 'Hibernar',
+  cancelled: 'Cancelar instituição',
+  suppressed: 'Suprimir / arquivar',
+};
 
 export default function SchoolsScreen() {
   const profile = useAuthStore((state) => state.profile);
@@ -27,6 +35,8 @@ export default function SchoolsScreen() {
   const [loading, setLoading] = useState(true);
   const [creatingSchool, setCreatingSchool] = useState(false);
   const [creatingAdminSchoolId, setCreatingAdminSchoolId] = useState<string | null>(null);
+  const [pendingLifecycle, setPendingLifecycle] = useState<{ schoolId: string; status: SchoolLifecycleStatus } | null>(null);
+  const [updatingLifecycleSchoolId, setUpdatingLifecycleSchoolId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -38,7 +48,7 @@ export default function SchoolsScreen() {
       const [schoolResult, adminResult] = await Promise.all([
         getSupabase()
           .from('schools')
-          .select('id, name, cnpj, address, phone, logo_url, plan, active, min_grade, min_attendance, grade_edit_days, created_at')
+          .select('id, name, cnpj, address, phone, logo_url, plan, active, lifecycle_status, min_grade, min_attendance, grade_edit_days, created_at, card_primary_color, card_secondary_color, card_layout, card_fields')
           .order('name'),
         getSupabase()
           .from('profiles')
@@ -117,6 +127,11 @@ export default function SchoolsScreen() {
       setError('Selecione uma escola para criar o acesso do administrador.');
       return;
     }
+    const school = schools.find((item) => item.id === adminSchoolId);
+    if (!school || !school.active || school.lifecycle_status !== 'active') {
+      setError('Só é possível criar acessos para uma instituição ativa.');
+      return;
+    }
     const parsed = schoolAdminCreationSchema.safeParse({
       full_name: adminName,
       email: adminEmail.trim().toLowerCase(),
@@ -151,12 +166,45 @@ export default function SchoolsScreen() {
     }
   }
 
+  async function updateSchoolLifecycle() {
+    if (!pendingLifecycle) return;
+    const pending = pendingLifecycle;
+    const school = schools.find((item) => item.id === pending.schoolId);
+    setError(null);
+    setNotice(null);
+    setUpdatingLifecycleSchoolId(pending.schoolId);
+    try {
+      const { error: updateError } = await getSupabase().rpc('gestescola_set_school_lifecycle', {
+        p_school_id: pending.schoolId,
+        p_status: pending.status,
+        p_reason: null,
+      });
+      if (updateError) throw updateError;
+
+      setPendingLifecycle(null);
+      if (pending.status !== 'active' && adminSchoolId === pending.schoolId) {
+        setAdminSchoolId(null);
+      }
+      setNotice(
+        `${school?.name ?? 'Instituição'}: estado atualizado para ${getSchoolLifecycleLabel(pending.status)}. Os dados foram preservados.`,
+      );
+      setLoading(true);
+      setRefreshKey((key) => key + 1);
+    } catch (updateError: unknown) {
+      setError(updateError instanceof Error ? updateError.message : 'Falha ao atualizar o estado da instituição.');
+    } finally {
+      setUpdatingLifecycleSchoolId(null);
+    }
+  }
+
   return (
     <Can role={['super_admin']} currentRole={profile?.role}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <View>
           <Text style={styles.title}>Gestão de escolas</Text>
-          <Text style={styles.subtitle}>Crie escolas e os acessos dos administradores. Cada conta fica associada à sua escola, sem exigir que o superadmin tenha uma escola própria.</Text>
+          <Text style={styles.subtitle}>
+            Crie escolas, os acessos dos administradores e controle o ciclo de vida das instituições. Hibernar, cancelar ou suprimir bloqueia o acesso, mas preserva todos os dados e permite reativação.
+          </Text>
         </View>
 
         {error && <InlineMessage>{error}</InlineMessage>}
@@ -198,10 +246,65 @@ export default function SchoolsScreen() {
                   {school.address && <Text style={styles.muted}>{school.address}</Text>}
                   {school.phone && <Text style={styles.muted}>{school.phone}</Text>}
                 </View>
-                <Text style={[styles.status, school.active ? styles.active : styles.inactive]}>
-                  {school.active ? 'Ativa' : 'Inativa'}
+                <Text style={[styles.status, school.lifecycle_status === 'active' ? styles.active : styles.inactive]}>
+                  {getSchoolLifecycleLabel(school.lifecycle_status)}
                 </Text>
               </View>
+
+              <Text style={styles.sectionLabel}>Ações da instituição</Text>
+              <View style={styles.lifecycleActions}>
+                {SCHOOL_LIFECYCLE_OPTIONS
+                  .filter((option) => option.value !== school.lifecycle_status)
+                  .map((option) => (
+                    <TouchableOpacity
+                      key={option.value}
+                      accessibilityRole="button"
+                      disabled={updatingLifecycleSchoolId !== null}
+                      onPress={() => {
+                        setError(null);
+                        setNotice(null);
+                        setPendingLifecycle({ schoolId: school.id, status: option.value });
+                      }}
+                      style={[
+                        styles.lifecycleButton,
+                        (option.value === 'cancelled' || option.value === 'suppressed')
+                          && styles.lifecycleDangerButton,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.lifecycleButtonText,
+                          (option.value === 'cancelled' || option.value === 'suppressed')
+                            && styles.lifecycleDangerButtonText,
+                        ]}
+                      >
+                        {lifecycleActionLabels[option.value]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+              </View>
+              {pendingLifecycle?.schoolId === school.id && (
+                <View style={styles.inviteForm}>
+                  <InlineMessage variant="info">
+                    {pendingLifecycle.status === 'active'
+                      ? 'A instituição voltará a permitir acesso às contas associadas.'
+                      : 'O acesso das contas associadas será bloqueado. Nenhum dado será apagado e o superadmin poderá reativar a instituição.'}
+                  </InlineMessage>
+                  <PrimaryButton
+                    label={`Confirmar: ${getSchoolLifecycleLabel(pendingLifecycle.status)}`}
+                    loading={updatingLifecycleSchoolId === school.id}
+                    disabled={updatingLifecycleSchoolId !== null}
+                    onPress={() => { void updateSchoolLifecycle(); }}
+                  />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={updatingLifecycleSchoolId !== null}
+                    onPress={() => setPendingLifecycle(null)}
+                  >
+                    <Text style={styles.refresh}>Cancelar alteração</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
 
               <Text style={styles.sectionLabel}>Administradores</Text>
               {admins.length === 0 ? (
@@ -218,7 +321,12 @@ export default function SchoolsScreen() {
 
               <TouchableOpacity
                 accessibilityRole="button"
-                disabled={creatingAdminSchoolId !== null}
+                disabled={
+                  creatingAdminSchoolId !== null
+                  || updatingLifecycleSchoolId !== null
+                  || !school.active
+                  || school.lifecycle_status !== 'active'
+                }
                 onPress={() => {
                   setAdminSchoolId(adminSchoolId === school.id ? null : school.id);
                   setAdminName('');
@@ -283,6 +391,11 @@ const baseStyles = StyleSheet.create({
   adminRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
   adminName: { color: '#0f172a', fontWeight: '600' },
   inactiveText: { color: '#b45309', fontSize: 12, fontWeight: '700' },
+  lifecycleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lifecycleButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 9, backgroundColor: '#eff6ff' },
+  lifecycleButtonText: { color: '#1d4ed8', fontWeight: '700' },
+  lifecycleDangerButton: { backgroundColor: '#fef2f2' },
+  lifecycleDangerButtonText: { color: '#b91c1c' },
   secondaryButton: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 9, backgroundColor: '#eff6ff' },
   secondaryButtonText: { color: '#1d4ed8', fontWeight: '700' },
   inviteForm: { gap: 12, paddingTop: 4 },

@@ -1,19 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Link } from 'expo-router';
 import { Can } from '@/components/ui/Can';
 import { ChoiceChips, InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
 import { formatClassShift } from '@/lib/classShifts';
 import { buildTableDocument, escapeHtml, exportPdfFile } from '@/lib/exports';
 import { getSupabase } from '@/lib/supabase';
+import { uploadSchoolImage } from '@/lib/schoolImages';
 import { enrollmentSchema, studentSchema, userSchema } from '@/lib/validators';
 import { useAuthStore } from '@/store/authStore';
-import type { Database } from '@/types/database';
+import type { Database, Json } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 
 type Student = Database['public']['Tables']['students']['Row'];
 type SchoolClass = Database['public']['Tables']['classes']['Row'];
 type Enrollment = Database['public']['Tables']['enrollments']['Row'];
-type EnrollmentListItem = Enrollment & { studentName: string; studentNumber: string; className: string };
+type StudentField = Database['public']['Tables']['school_student_fields']['Row'];
+type EnrollmentListItem = Enrollment & { studentName: string; studentNumber: string; className: string; academicYear: number | null };
+type DailyCategory = NonNullable<Database['public']['Tables']['student_history']['Row']['category']>;
+type DailyRecord = Pick<
+  Database['public']['Tables']['student_history']['Row'],
+  'id' | 'event_type' | 'category' | 'event_date' | 'title' | 'description'
+>;
+type SchoolCardSettings = Pick<
+  Database['public']['Tables']['schools']['Row'],
+  'name' | 'address' | 'phone' | 'logo_url' | 'card_primary_color' | 'card_secondary_color' | 'card_layout' | 'card_fields'
+>;
 type StudentDraft = {
   full_name: string;
   preferred_name: string;
@@ -61,6 +74,54 @@ const studentModes = [
   { value: 'existing', label: 'Aluno já cadastrado' },
 ] as const;
 
+const dailyCategoryOptions: { value: DailyCategory; label: string }[] = [
+  { value: 'attendance', label: 'Falta / presença' },
+  { value: 'behavior', label: 'Comportamento' },
+  { value: 'punctuality', label: 'Pontualidade' },
+  { value: 'positive', label: 'Registo positivo' },
+  { value: 'academic', label: 'Observação pedagógica' },
+  { value: 'health', label: 'Saúde' },
+  { value: 'other', label: 'Outro' },
+];
+
+const standardCardFieldLabels: Record<string, string> = {
+  full_name: 'Nome completo',
+  student_number: 'Número estudantil',
+  class: 'Turma',
+  academic_year: 'Ano letivo',
+  admission_date: 'Data de admissão',
+  birth_date: 'Data de nascimento',
+  email: 'E-mail',
+  guardian_name: 'Responsável',
+  guardian_phone: 'Telefone do responsável',
+  address: 'Morada',
+};
+
+function getStringOptions(value: Json): string[] {
+  return Array.isArray(value) ? value.filter((option): option is string => typeof option === 'string') : [];
+}
+
+function getJsonRecord(value: Json): Record<string, Json | undefined> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
+}
+
+function getDisplayValue(value: Json | undefined): string {
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return '';
+}
+
+function safeHexColor(value: string | undefined, fallback: string): string {
+  return value && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+function isValidDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export default function EnrollmentsScreen() {
   const styles = useThemedStyles(baseStyles);
   const profile = useAuthStore((state) => state.profile);
@@ -81,8 +142,18 @@ export default function EnrollmentsScreen() {
   const [historyTitle, setHistoryTitle] = useState('');
   const [historyDescription, setHistoryDescription] = useState('');
   const [historyDate, setHistoryDate] = useState(new Date().toISOString().slice(0, 10));
+  const [historyCategory, setHistoryCategory] = useState<DailyCategory>('behavior');
+  const [historySnapshot, setHistorySnapshot] = useState<{
+    key: string;
+    items: DailyRecord[];
+    error: string | null;
+  } | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
   const [schoolName, setSchoolName] = useState('Escola');
+  const [schoolCardSettings, setSchoolCardSettings] = useState<SchoolCardSettings | null>(null);
+  const [studentFields, setStudentFields] = useState<StudentField[]>([]);
+  const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
+  const [customFieldAssets, setCustomFieldAssets] = useState<Record<string, ImagePicker.ImagePickerAsset>>({});
   const [loading, setLoading] = useState(Boolean(schoolId));
   const [saving, setSaving] = useState(false);
   const [linkingAccount, setLinkingAccount] = useState(false);
@@ -117,6 +188,11 @@ export default function EnrollmentsScreen() {
   }, [classSearch, classes]);
 
   const selectedDocumentStudent = students.find((student) => student.id === documentStudentId) ?? null;
+  const selectedStudentId = selectedDocumentStudent?.id ?? null;
+  const historyQueryKey = selectedStudentId ? `${selectedStudentId}:${refreshKey}` : '';
+  const historyItems = historySnapshot?.key === historyQueryKey ? historySnapshot.items : [];
+  const historyLoading = Boolean(selectedStudentId && historySnapshot?.key !== historyQueryKey);
+  const historyError = historySnapshot?.key === historyQueryKey ? historySnapshot.error : null;
   const schoolError = !schoolId ? 'Associe esta conta a uma escola antes de gerir matrículas.' : null;
 
   useEffect(() => {
@@ -127,22 +203,32 @@ export default function EnrollmentsScreen() {
     async function loadOptions() {
       const [studentResult, classResult, schoolResult, dateResult] = await Promise.all([
         getSupabase().from('students')
-          .select('id, school_id, profile_id, student_number, full_name, preferred_name, email, gender, birth_date, birth_place, nationality, identity_document, address, city, guardian_name, guardian_relationship, guardian_phone, guardian_email, emergency_contact_name, emergency_contact_phone, previous_school, admission_date, notes, active, created_at, updated_at')
+          .select('id, school_id, profile_id, student_number, full_name, preferred_name, email, gender, birth_date, birth_place, nationality, identity_document, address, city, guardian_name, guardian_relationship, guardian_phone, guardian_email, emergency_contact_name, emergency_contact_phone, previous_school, admission_date, notes, custom_fields, active, created_at, updated_at')
           .eq('school_id', currentSchoolId).eq('active', true).order('full_name'),
         getSupabase().from('classes')
           .select('id, school_id, name, grade_level, academic_year, shift, homeroom_teacher_id, active, created_at')
           .eq('school_id', currentSchoolId).eq('active', true).order('name'),
-        getSupabase().from('schools').select('name').eq('id', currentSchoolId).maybeSingle(),
+        getSupabase().from('schools')
+          .select('name, address, phone, logo_url, card_primary_color, card_secondary_color, card_layout, card_fields')
+          .eq('id', currentSchoolId).maybeSingle(),
         getSupabase().rpc('gestescola_current_date'),
       ]);
       if (studentResult.error) throw studentResult.error;
       if (classResult.error) throw classResult.error;
       if (schoolResult.error) throw schoolResult.error;
       if (dateResult.error) throw dateResult.error;
+      const fieldResult = await getSupabase().from('school_student_fields')
+        .select('id, school_id, label, field_key, field_type, is_required, options, active, sort_order, created_at')
+        .eq('school_id', currentSchoolId)
+        .order('sort_order')
+        .order('created_at');
+      if (fieldResult.error) throw fieldResult.error;
       if (!active) return;
       setStudents(studentResult.data ?? []);
       setClasses(classResult.data ?? []);
       setSchoolName(schoolResult.data?.name ?? 'Escola');
+      setSchoolCardSettings(schoolResult.data);
+      setStudentFields(fieldResult.data ?? []);
       if (dateResult.data) {
         setEnrollmentDate(dateResult.data);
         setHistoryDate(dateResult.data);
@@ -160,6 +246,37 @@ export default function EnrollmentsScreen() {
 
     return () => { active = false; };
   }, [schoolId, refreshKey]);
+
+  useEffect(() => {
+    if (!selectedStudentId) return;
+    const currentStudentId = selectedStudentId;
+    let active = true;
+    const queryKey = `${currentStudentId}:${refreshKey}`;
+    async function loadHistory() {
+      const { data, error: historyError } = await getSupabase().from('student_history')
+        .select('id, event_type, category, event_date, title, description')
+        .eq('student_id', currentStudentId)
+        .order('event_date', { ascending: false })
+        .limit(20);
+      if (historyError) throw historyError;
+      if (active) setHistorySnapshot({ key: queryKey, items: data ?? [], error: null });
+    }
+
+    void loadHistory()
+      .catch((historyError: unknown) => {
+        if (active) {
+          setHistorySnapshot({
+            key: queryKey,
+            items: [],
+            error: historyError instanceof Error
+              ? historyError.message
+              : 'Falha ao carregar o acompanhamento do aluno.',
+          });
+        }
+      });
+
+    return () => { active = false; };
+  }, [selectedStudentId, refreshKey]);
 
   useEffect(() => {
     if (!schoolId) return;
@@ -181,18 +298,22 @@ export default function EnrollmentsScreen() {
       const classIds = [...new Set(data.map((row) => row.class_id))];
       const [studentResult, classResult] = await Promise.all([
         getSupabase().from('students').select('id, student_number, full_name').in('id', studentIds),
-        getSupabase().from('classes').select('id, name').in('id', classIds),
+        getSupabase().from('classes').select('id, name, academic_year').in('id', classIds),
       ]);
       if (studentResult.error) throw studentResult.error;
       if (classResult.error) throw classResult.error;
       if (!active) return;
       const studentById = new Map((studentResult.data ?? []).map((item) => [item.id, item]));
-      const classById = new Map((classResult.data ?? []).map((item) => [item.id, item.name]));
+      const classById = new Map((classResult.data ?? []).map((item) => [
+        item.id,
+        { name: item.name, academicYear: item.academic_year },
+      ]));
       setEnrollments(data.map((row) => ({
         ...row,
         studentName: studentById.get(row.student_id)?.full_name ?? 'Aluno indisponível',
         studentNumber: studentById.get(row.student_id)?.student_number ?? '—',
-        className: classById.get(row.class_id) ?? 'Turma indisponível',
+        className: classById.get(row.class_id)?.name ?? 'Turma indisponível',
+        academicYear: classById.get(row.class_id)?.academicYear ?? null,
       })));
     }
 
@@ -210,10 +331,83 @@ export default function EnrollmentsScreen() {
     setDraft((current) => ({ ...current, [field]: value }));
   }
 
+  async function pickStudentPhoto(fieldKey: string) {
+    setError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      setCustomFieldAssets((current) => ({ ...current, [fieldKey]: asset }));
+      setCustomFieldValues((current) => ({ ...current, [fieldKey]: asset.uri }));
+    } catch (pickerError: unknown) {
+      setError(pickerError instanceof Error ? pickerError.message : 'Não foi possível abrir as fotografias.');
+    }
+  }
+
+  async function buildCustomFieldValues(uploadedPhotoPaths: string[]) {
+    const values: Record<string, Json> = {};
+    for (const field of studentFields.filter((item) => item.active)) {
+      const rawValue = (customFieldValues[field.field_key] ?? '').trim();
+      if (field.is_required && rawValue.length === 0) {
+        throw new Error(`Preencha o campo obrigatório "${field.label}".`);
+      }
+      if (rawValue.length === 0) continue;
+
+      switch (field.field_type) {
+        case 'text':
+          if (rawValue.length > 500) throw new Error(`O campo "${field.label}" excede 500 caracteres.`);
+          values[field.field_key] = rawValue;
+          break;
+        case 'number': {
+          const numberValue = Number(rawValue.replace(',', '.'));
+          if (!Number.isFinite(numberValue)) throw new Error(`Informe um número válido em "${field.label}".`);
+          values[field.field_key] = numberValue;
+          break;
+        }
+        case 'date':
+          if (!isValidDate(rawValue)) {
+            throw new Error(`Informe a data de "${field.label}" no formato AAAA-MM-DD.`);
+          }
+          values[field.field_key] = rawValue;
+          break;
+        case 'select':
+          if (!getStringOptions(field.options).includes(rawValue)) {
+            throw new Error(`Selecione uma opção válida em "${field.label}".`);
+          }
+          values[field.field_key] = rawValue;
+          break;
+        case 'boolean':
+          if (rawValue !== 'true' && rawValue !== 'false') {
+            throw new Error(`Escolha sim ou não em "${field.label}".`);
+          }
+          values[field.field_key] = rawValue === 'true';
+          break;
+        case 'photo': {
+          const asset = customFieldAssets[field.field_key];
+          if (!asset || !schoolId) throw new Error(`Selecione a fotografia para "${field.label}".`);
+          const path = await uploadSchoolImage(
+            asset,
+            'gestescola-student-photos',
+            `${schoolId}/photos`,
+          );
+          uploadedPhotoPaths.push(path);
+          values[field.field_key] = path;
+          break;
+        }
+      }
+    }
+    return values;
+  }
+
   async function saveEnrollment() {
     setError(null);
     setNotice(null);
-    const dateIsValid = /^\d{4}-\d{2}-\d{2}$/.test(enrollmentDate);
+    const dateIsValid = isValidDate(enrollmentDate);
     if (!classId || !dateIsValid) {
       setError('Selecione uma turma e informe a data de matrícula no formato AAAA-MM-DD.');
       return;
@@ -242,24 +436,35 @@ export default function EnrollmentsScreen() {
     }
 
     setSaving(true);
+    const uploadedPhotoPaths: string[] = [];
+    let newStudentCreated = false;
     try {
-      const result = mode === 'new'
-        ? await getSupabase().rpc('gestescola_register_student', {
+      let result;
+      if (mode === 'new') {
+        if (!schoolId) throw new Error('Esta conta não está associada a uma escola.');
+        const parsedStudent = studentSchema.parse(draft);
+        const customFields = await buildCustomFieldValues(uploadedPhotoPaths);
+        result = await getSupabase().rpc('gestescola_register_student', {
           p_class_id: classId,
           p_enrollment_date: enrollmentDate,
-          p_student: studentSchema.parse(draft),
-        })
-        : await getSupabase().rpc('gestescola_enroll_existing_student', {
+          p_student: { ...parsedStudent, custom_fields: customFields },
+        });
+        if (!result.error) newStudentCreated = true;
+      } else {
+        result = await getSupabase().rpc('gestescola_enroll_existing_student', {
           p_student_id: studentId,
           p_class_id: classId,
           p_enrollment_date: enrollmentDate,
         });
+      }
       if (result.error) throw result.error;
 
       setNotice(mode === 'new'
         ? 'Aluno cadastrado, número estudantil atribuído e matrícula criada.'
         : 'Matrícula criada e adicionada ao histórico do aluno.');
       setDraft(emptyStudentDraft);
+      setCustomFieldValues({});
+      setCustomFieldAssets({});
       setStudentId('');
       setStudentSearch('');
       setClassId('');
@@ -268,7 +473,16 @@ export default function EnrollmentsScreen() {
       setLoading(true);
       setRefreshKey((key) => key + 1);
     } catch (saveError: unknown) {
-      setError(saveError instanceof Error ? saveError.message : 'Falha ao guardar a matrícula do aluno.');
+      const errorMessage = saveError instanceof Error ? saveError.message : 'Falha ao guardar a matrícula do aluno.';
+      if (!newStudentCreated && uploadedPhotoPaths.length > 0) {
+        const { error: cleanupError } = await getSupabase()
+          .storage.from('gestescola-student-photos').remove(uploadedPhotoPaths);
+        setError(cleanupError
+          ? `${errorMessage} Também não foi possível limpar as fotografias temporárias: ${cleanupError.message}`
+          : errorMessage);
+      } else {
+        setError(errorMessage);
+      }
     } finally {
       setSaving(false);
     }
@@ -295,23 +509,25 @@ export default function EnrollmentsScreen() {
       setError('Selecione o aluno a quem deseja adicionar o registo.');
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(historyDate) || historyTitle.trim().length < 2) {
+    if (!isValidDate(historyDate) || historyTitle.trim().length < 2) {
       setError('Informe uma data válida e um título com pelo menos 2 caracteres.');
       return;
     }
 
     setSaving(true);
     try {
-      const { error: historyError } = await getSupabase().rpc('gestescola_add_student_history', {
+      const { error: historyError } = await getSupabase().rpc('gestescola_add_student_daily_record', {
         p_student_id: selectedDocumentStudent.id,
         p_event_date: historyDate,
+        p_category: historyCategory,
         p_title: historyTitle.trim(),
         p_description: historyDescription.trim(),
       });
       if (historyError) throw historyError;
       setHistoryTitle('');
       setHistoryDescription('');
-      setNotice('Registo adicionado ao histórico do aluno.');
+      setNotice('Registo diário adicionado à ficha do aluno.');
+      setRefreshKey((key) => key + 1);
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'Falha ao registar o histórico do aluno.');
     } finally {
@@ -361,25 +577,87 @@ export default function EnrollmentsScreen() {
     setNotice(null);
     setDocumentAction(`${student.id}:card`);
     try {
-      const currentClass = enrollments.find((item) => item.student_id === student.id && item.status === 'active')?.className;
+      const currentEnrollment = enrollments.find((item) => item.student_id === student.id && item.status === 'active');
+      const currentClass = currentEnrollment?.className ?? 'Sem matrícula ativa';
+      const cardFields = [...new Set([
+        'full_name',
+        'student_number',
+        ...(schoolCardSettings?.card_fields ?? ['class', 'academic_year']),
+      ])];
+      const customValues = getJsonRecord(student.custom_fields);
+      const details: string[] = [];
+      const photos: string[] = [];
+      const standardValues: Record<string, string | null> = {
+        full_name: student.full_name,
+        student_number: student.student_number,
+        class: currentEnrollment?.className ?? null,
+        academic_year: currentEnrollment?.academicYear ? String(currentEnrollment.academicYear) : null,
+        admission_date: student.admission_date,
+        birth_date: student.birth_date,
+        email: student.email,
+        guardian_name: student.guardian_name,
+        guardian_phone: student.guardian_phone,
+        address: student.address,
+      };
+
+      for (const key of cardFields) {
+        if (key.startsWith('custom:')) {
+          const fieldKey = key.slice('custom:'.length);
+          const field = studentFields.find((item) => item.field_key === fieldKey && item.active);
+          const value = customValues[fieldKey];
+          if (!field || value === undefined || value === null || value === '') continue;
+          if (field.field_type === 'photo' && typeof value === 'string') {
+            const { data: signedUrl, error: signedUrlError } = await getSupabase()
+              .storage.from('gestescola-student-photos')
+              .createSignedUrl(value, 300);
+            if (signedUrlError) throw signedUrlError;
+            photos.push(
+              `<figure class="student-photo"><img src="${escapeHtml(signedUrl.signedUrl)}" alt="${escapeHtml(field.label)}"><figcaption>${escapeHtml(field.label)}</figcaption></figure>`,
+            );
+          } else {
+            const displayValue = getDisplayValue(value);
+            if (displayValue) {
+              details.push(`<div class="detail"><strong>${escapeHtml(field.label)}:</strong> ${escapeHtml(displayValue)}</div>`);
+            }
+          }
+          continue;
+        }
+
+        const label = standardCardFieldLabels[key];
+        const value = standardValues[key];
+        if (label && value) {
+          details.push(`<div class="detail"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</div>`);
+        }
+      }
+
+      const primaryColor = safeHexColor(schoolCardSettings?.card_primary_color, '#1d4ed8');
+      const secondaryColor = safeHexColor(schoolCardSettings?.card_secondary_color, '#eff6ff');
+      const layout = schoolCardSettings?.card_layout ?? 'classic';
+      const logoMarkup = schoolCardSettings?.logo_url
+        ? `<img class="logo" src="${escapeHtml(schoolCardSettings.logo_url)}" alt="Logótipo de ${escapeHtml(schoolName)}">`
+        : '';
+      const schoolContact = [schoolCardSettings?.address, schoolCardSettings?.phone].filter(Boolean).join(' · ');
       const html = `<!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cartão estudantil ${escapeHtml(student.student_number)}</title>
 <style>
 body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:24px}
-.card{max-width:680px;margin:40px auto;background:#fff;border:2px solid #1d4ed8;border-radius:20px;overflow:hidden}
-.top{background:#1d4ed8;color:#fff;padding:22px 26px}.top small{letter-spacing:2px;font-weight:bold}
-.body{padding:26px}.name{font-size:28px;font-weight:bold;margin:0 0 8px}.number{font-size:19px;color:#1d4ed8;font-weight:bold}
-.meta{border-top:1px solid #e2e8f0;padding-top:16px;margin-top:18px;line-height:1.7}
+.card{max-width:680px;margin:40px auto;background:#fff;border:2px solid ${primaryColor};border-radius:20px;overflow:hidden}
+.top{background:${primaryColor};color:#fff;padding:22px 26px;display:flex;align-items:center;gap:18px}.top small{letter-spacing:2px;font-weight:bold}
+.logo{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:10px;padding:4px}
+.body{padding:26px}.meta{border-top:1px solid ${secondaryColor};padding-top:16px;margin-top:18px;line-height:1.7}
+.detail{padding:3px 0}.student-photo{display:inline-flex;flex-direction:column;align-items:center;gap:5px;margin:0 12px 12px 0}
+.student-photo img{width:100px;height:100px;object-fit:cover;border-radius:12px}.student-photo figcaption{font-size:12px}
+.school-contact{padding:12px 26px;background:${secondaryColor};font-size:12px;color:#334155}
+.layout-compact .body{padding:16px}.layout-compact .top{padding:16px 20px}
+.layout-centered .top{justify-content:center;text-align:center}.layout-centered .body{text-align:center}
+.layout-centered .student-photo{margin-left:6px;margin-right:6px}
 @media print{body{background:#fff;margin:0}.card{margin:0 auto;break-inside:avoid}}
-</style></head><body><main class="card">
-<header class="top"><small>${escapeHtml(schoolName.toLocaleUpperCase())}</small><h2>Cartão estudantil</h2></header>
-<section class="body"><p class="name">${escapeHtml(student.full_name)}</p>
-<p class="number">${escapeHtml(student.student_number)}</p>
-<div class="meta"><div><strong>Turma:</strong> ${escapeHtml(currentClass ?? 'Sem matrícula ativa')}</div>
-<div><strong>Admissão:</strong> ${escapeHtml(student.admission_date)}</div>
-<div><strong>Data de nascimento:</strong> ${escapeHtml(student.birth_date ?? 'Não informada')}</div></div>
-</section></main></body></html>`;
+</style></head><body><main class="card layout-${layout}">
+<header class="top">${logoMarkup}<div><small>${escapeHtml(schoolName.toLocaleUpperCase())}</small><h2>Cartão estudantil</h2></div></header>
+<section class="body">${photos.join('')}<div class="meta">${details.join('') || `<strong>${escapeHtml(student.full_name)}</strong><br>${escapeHtml(student.student_number)}<br>${escapeHtml(currentClass)}`}</div></section>
+${schoolContact ? `<footer class="school-contact">${escapeHtml(schoolContact)}</footer>` : ''}
+</main></body></html>`;
       await exportPdfFile(html, `cartao-${student.student_number}`);
       setNotice(`Cartão estudantil de ${student.full_name} preparado.`);
     } catch (exportError: unknown) {
@@ -396,7 +674,7 @@ body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:24px}
     try {
       const [historyResult, enrollmentResult] = await Promise.all([
         getSupabase().from('student_history')
-          .select('id, event_type, event_date, title, description, class_id')
+          .select('id, event_type, category, event_date, title, description, class_id')
           .eq('student_id', student.id)
           .order('event_date', { ascending: false })
           .limit(200),
@@ -457,12 +735,25 @@ body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:24px}
           item.status === 'active' ? 'Ativa' : item.status === 'transferred' ? 'Transferida' : 'Inativa',
         ]),
         ...(historyResult.data ?? []).map((item) => [
-          'Histórico',
+          item.event_type === 'daily_record'
+            ? `Acompanhamento · ${dailyCategoryOptions.find((option) => option.value === item.category)?.label ?? 'Outro'}`
+            : 'Histórico',
           item.event_date,
           item.title,
           [item.description, item.class_id ? `Turma: ${classNames.get(item.class_id) ?? 'Turma'}` : '']
             .filter(Boolean).join(' · '),
         ]),
+        ...Object.entries(getJsonRecord(student.custom_fields))
+          .map(([key, value]) => {
+            const field = studentFields.find((item) => item.field_key === key);
+            return [
+              'Campo personalizado',
+              field?.label ?? key,
+              field?.field_type === 'photo' ? 'Fotografia anexada' : getDisplayValue(value),
+              '',
+            ];
+          })
+          .filter((row) => row[2] !== ''),
         ...(academicResult?.[0].data ?? []).map((item) => [
           'Média académica',
           `Período ${item.term}`,
@@ -548,6 +839,79 @@ body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:24px}
               <Text style={styles.sectionTitle}>Percurso escolar</Text>
               <TextField label="Escola anterior" value={draft.previous_school} onChangeText={(value) => updateDraft('previous_school', value)} placeholder="Opcional" />
               <TextField label="Observações administrativas" value={draft.notes} onChangeText={(value) => updateDraft('notes', value)} placeholder="Notas pertinentes ao cadastro" multiline />
+
+              <Text style={styles.sectionTitle}>Campos adicionais da escola</Text>
+              {studentFields.filter((field) => field.active).length === 0 ? (
+                <Text style={styles.muted}>Não há campos adicionais configurados.</Text>
+              ) : studentFields.filter((field) => field.active).map((field) => {
+                const value = customFieldValues[field.field_key] ?? '';
+                const label = `${field.label}${field.is_required ? ' *' : ''}`;
+                if (field.field_type === 'photo') {
+                  return (
+                    <View key={field.id} style={styles.customPhotoField}>
+                      <Text style={styles.muted}>{label}</Text>
+                      {value ? <Image source={{ uri: value }} resizeMode="cover" style={styles.customPhotoPreview} /> : null}
+                      <PrimaryButton
+                        label={value ? 'Trocar fotografia' : 'Carregar fotografia'}
+                        onPress={() => { void pickStudentPhoto(field.field_key); }}
+                      />
+                    </View>
+                  );
+                }
+                if (field.field_type === 'select') {
+                  const options = getStringOptions(field.options);
+                  return (
+                    <ChoiceChips
+                      key={field.id}
+                      label={label}
+                      value={value}
+                      options={[
+                        { value: '', label: 'Não selecionado' },
+                        ...options.map((option) => ({ value: option, label: option })),
+                      ]}
+                      onChange={(nextValue) => setCustomFieldValues((current) => ({ ...current, [field.field_key]: nextValue }))}
+                    />
+                  );
+                }
+                if (field.field_type === 'boolean') {
+                  return (
+                    <ChoiceChips
+                      key={field.id}
+                      label={label}
+                      value={value}
+                      options={[
+                        { value: '', label: 'Não selecionado' },
+                        { value: 'true', label: 'Sim' },
+                        { value: 'false', label: 'Não' },
+                      ]}
+                      onChange={(nextValue) => setCustomFieldValues((current) => ({ ...current, [field.field_key]: nextValue }))}
+                    />
+                  );
+                }
+                return (
+                  <TextField
+                    key={field.id}
+                    label={label}
+                    value={value}
+                    onChangeText={(nextValue) => setCustomFieldValues((current) => ({ ...current, [field.field_key]: nextValue }))}
+                    placeholder={
+                      field.field_type === 'date'
+                        ? 'AAAA-MM-DD'
+                        : field.field_type === 'number'
+                          ? 'Informe um número'
+                          : 'Preencha este campo'
+                    }
+                    keyboardType={field.field_type === 'number' ? 'decimal-pad' : undefined}
+                  />
+                );
+              })}
+              {role === 'admin' && (
+                <Link href="/(admin)/school-settings" asChild>
+                  <TouchableOpacity accessibilityRole="button">
+                    <Text style={styles.refresh}>Gerir campos e personalizar o cartão</Text>
+                  </TouchableOpacity>
+                </Link>
+              )}
             </>
           )}
 
@@ -623,11 +987,38 @@ body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:24px}
                 disabled={documentAction !== null}
                 onPress={() => { void exportStudentReport(selectedDocumentStudent); }}
               />
-              <Text style={styles.sectionTitle}>Adicionar registo ao histórico</Text>
+              <Text style={styles.sectionTitle}>Registo diário e acompanhamento</Text>
+              <Text style={styles.muted}>
+                Registe faltas/assiduidade, comportamento, pontualidade e observações. A frequência numérica continua no módulo de presenças.
+              </Text>
+              <ChoiceChips
+                label="Categoria"
+                value={historyCategory}
+                options={dailyCategoryOptions}
+                onChange={setHistoryCategory}
+              />
               <TextField label="Data" value={historyDate} onChangeText={setHistoryDate} placeholder="AAAA-MM-DD" />
-              <TextField label="Título" value={historyTitle} onChangeText={setHistoryTitle} placeholder="Ex.: transferência, reunião, observação" />
+              <TextField label="Título" value={historyTitle} onChangeText={setHistoryTitle} placeholder="Ex.: atraso, reunião, comportamento positivo" />
               <TextField label="Descrição" value={historyDescription} onChangeText={setHistoryDescription} placeholder="Detalhes do registo" multiline />
-              <PrimaryButton label="Adicionar ao histórico" loading={saving} onPress={() => { void addHistoryNote(); }} />
+              <PrimaryButton label="Guardar registo diário" loading={saving} onPress={() => { void addHistoryNote(); }} />
+              <Text style={styles.sectionTitle}>Acompanhamento recente</Text>
+              {historyError && <InlineMessage>{historyError}</InlineMessage>}
+              {historyLoading && <Text style={styles.muted}>A carregar registos…</Text>}
+              {!historyLoading && historyItems.length === 0 && (
+                <Text style={styles.muted}>Ainda não há registos de acompanhamento para este aluno.</Text>
+              )}
+              {historyItems.map((item) => (
+                <View key={item.id} style={styles.historyItem}>
+                  <Text style={styles.historyDate}>{item.event_date}</Text>
+                  <Text style={styles.historyTitle}>{item.title}</Text>
+                  {item.category && (
+                    <Text style={styles.historyCategory}>
+                      {dailyCategoryOptions.find((option) => option.value === item.category)?.label ?? 'Outro'}
+                    </Text>
+                  )}
+                  {item.description && <Text style={styles.muted}>{item.description}</Text>}
+                </View>
+              ))}
             </View>
           )}
         </View>
@@ -675,6 +1066,12 @@ const baseStyles = StyleSheet.create({
   optionText: { color: '#334155', fontSize: 14 },
   optionTextSelected: { color: '#fff', fontWeight: '700' },
   documentActions: { gap: 12, paddingTop: 8 },
+  customPhotoField: { gap: 8 },
+  customPhotoPreview: { width: 120, height: 120, borderRadius: 12, backgroundColor: '#f1f5f9' },
+  historyItem: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#e2e8f0' },
+  historyDate: { color: '#64748b', fontSize: 12, fontWeight: '700' },
+  historyTitle: { color: '#0f172a', fontWeight: '700' },
+  historyCategory: { color: '#2563eb', fontSize: 13, fontWeight: '600' },
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 15, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
   itemCopy: { flex: 1, gap: 4 },
   itemTitle: { color: '#0f172a', fontWeight: '700', fontSize: 16 },

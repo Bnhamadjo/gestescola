@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
+import type { Profile } from '@/types/app';
 
 export function useAuth() {
   const { setSession, setProfile, setLoading } = useAuthStore();
@@ -13,8 +14,28 @@ export function useAuth() {
         .select('id, school_id, role, full_name, email')
         .eq('id', userId)
         .single();
-      if (error) { console.error(error); setLoading(false); return; }
-      setProfile(data);
+      if (error) {
+        console.error(error);
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+
+      let schoolLifecycleStatus: Profile['school_lifecycle_status'] = 'active';
+      if (data.role !== 'super_admin') {
+        schoolLifecycleStatus = 'unavailable';
+        if (data.school_id) {
+          const { data: school, error: schoolError } = await client
+            .from('schools')
+            .select('lifecycle_status')
+            .eq('id', data.school_id)
+            .maybeSingle();
+          if (schoolError) console.error(schoolError);
+          else if (school) schoolLifecycleStatus = school.lifecycle_status;
+        }
+      }
+
+      setProfile({ ...data, school_lifecycle_status: schoolLifecycleStatus });
       setLoading(false);
     }
 

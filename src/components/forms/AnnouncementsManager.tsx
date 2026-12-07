@@ -84,26 +84,38 @@ export function AnnouncementsManager() {
     }
 
     setSaving(true);
-    const { error: insertError } = await getSupabase().from('announcements').insert({
-      school_id: profile.school_id,
-      author_id: profile.id,
-      title: parsed.data.title,
-      body: parsed.data.body,
-      audience: parsed.data.audience,
-      class_id: parsed.data.audience === 'class' ? parsed.data.class_id ?? null : null,
-    });
-    setSaving(false);
-    if (insertError) {
-      setError(insertError.message);
-      return;
-    }
+    try {
+      const client = getSupabase();
+      const { data: authorizedSchoolId, error: authorizationError } = await client.rpc('auth_school_id');
+      if (authorizationError) throw new Error(authorizationError.message);
+      if (!authorizedSchoolId) {
+        throw new Error('A instituição está inativa ou a sessão não tem uma escola ativa. Termine sessão e entre novamente ou contacte o superadmin.');
+      }
+      if (authorizedSchoolId !== profile.school_id) {
+        throw new Error('A escola da sessão não corresponde ao perfil. Termine sessão e entre novamente.');
+      }
 
-    setTitle('');
-    setBody('');
-    setClassId('');
-    setAudience('all');
-    setNotice('Comunicação publicada.');
-    setRefreshKey((key) => key + 1);
+      const { error: insertError } = await client.from('announcements').insert({
+        school_id: authorizedSchoolId,
+        author_id: profile.id,
+        title: parsed.data.title,
+        body: parsed.data.body,
+        audience: parsed.data.audience,
+        class_id: parsed.data.audience === 'class' ? parsed.data.class_id ?? null : null,
+      });
+      if (insertError) throw new Error(insertError.message);
+
+      setTitle('');
+      setBody('');
+      setClassId('');
+      setAudience('all');
+      setNotice('Comunicação publicada.');
+      setRefreshKey((key) => key + 1);
+    } catch (publishError: unknown) {
+      setError(publishError instanceof Error ? publishError.message : 'Falha ao publicar a comunicação.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   const allowedRoles = profile?.role === 'teacher'

@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { InlineMessage } from '@/components/ui/FormControls';
 import { buildTableDocument, exportPdfFile } from '@/lib/exports';
 import { formatDate, formatFCFA } from '@/lib/formatters';
+import { getPaymentErrorMessage } from '@/lib/paymentErrors';
 import { getSupabase } from '@/lib/supabase';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 import type { Database } from '@/types/database';
@@ -48,7 +49,7 @@ export function PaymentHistory({ studentIds, studentNames }: PaymentHistoryProps
           .order('payment_date', { ascending: false })
           .order('id', { ascending: false })
           .limit(pageSize);
-        if (queryError) throw queryError;
+        if (queryError) throw new Error(getPaymentErrorMessage(queryError));
         if (active) {
           setPayments(data ?? []);
           setError(null);

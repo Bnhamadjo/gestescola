@@ -29,6 +29,7 @@ const navigationItems = [
   { href: '/(admin)/classes', label: 'Turmas', description: 'Cadastre e gerencie turmas.', accent: '#0891b2' },
   { href: '/(admin)/subjects', label: 'Disciplinas', description: 'Organize as disciplinas oferecidas.', accent: '#16a34a' },
   { href: '/(admin)/enrollments', label: 'Matrículas', description: 'Matricule alunos e atualize vínculos.', accent: '#ea580c' },
+  { href: '/(admin)/school-settings', label: 'Definições da escola', description: 'Carregue o logótipo, personalize cartões e campos de matrícula.', accent: '#9333ea' },
   { href: '/(admin)/announcements', label: 'Comunicados', description: 'Publique avisos para a comunidade escolar.', accent: '#2563eb' },
   { href: '/(admin)/payments', label: 'Pagamentos', description: 'Registe pagamentos manuais e emita recibos.', accent: '#0f766e' },
   { href: '/(admin)/exports', label: 'Exportações', description: 'Exporte alunos, matrículas, notas e frequência.', accent: '#4f46e5' },

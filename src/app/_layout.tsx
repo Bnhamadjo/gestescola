@@ -1,10 +1,13 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { InlineMessage, PrimaryButton } from '@/components/ui/FormControls';
 import { useAuth } from '@/hooks/useAuth';
+import { getSchoolLifecycleLabel } from '@/lib/schoolLifecycle';
+import type { SchoolLifecycleStatus } from '@/lib/schoolLifecycle';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
-import { isSupabaseConfigured } from '@/lib/supabase';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeProvider';
 
 const HOME: Record<string, string> = {
@@ -86,7 +89,56 @@ function AuthenticatedApp() {
     );
   }
 
+  if (
+    session
+    && profile
+    && profile.role !== 'super_admin'
+    && profile.school_lifecycle_status !== 'active'
+  ) {
+    return <SchoolAccessBlockedScreen status={profile.school_lifecycle_status ?? 'unavailable'} />;
+  }
+
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />;
+}
+
+function SchoolAccessBlockedScreen({
+  status,
+}: {
+  status: SchoolLifecycleStatus | 'unavailable';
+}) {
+  const { colors } = useAppTheme();
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function signOut() {
+    setSigningOut(true);
+    setError(null);
+    try {
+      const { error: signOutError } = await getSupabase().auth.signOut();
+      if (signOutError) throw signOutError;
+    } catch (signOutError: unknown) {
+      setError(signOutError instanceof Error ? signOutError.message : 'Não foi possível terminar a sessão.');
+      setSigningOut(false);
+    }
+  }
+
+  const unavailable = status === 'unavailable';
+  return (
+    <View style={[styles.setupContainer, { backgroundColor: colors.background }]}>
+      <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.title, { color: colors.primaryStrong }]}>
+          {unavailable ? 'Acesso temporariamente indisponível' : 'Instituição sem acesso ativo'}
+        </Text>
+        <Text style={[styles.description, { color: colors.textSecondary }]}>
+          {unavailable
+            ? 'Não foi possível confirmar o estado da instituição. Por segurança, o acesso aos dados está bloqueado. Tente novamente mais tarde ou contacte o suporte.'
+            : `A instituição está ${getSchoolLifecycleLabel(status).toLowerCase()}. Os dados foram preservados, mas as contas da instituição não podem aceder ao sistema até que o superadmin a reative.`}
+        </Text>
+        {error && <InlineMessage>{error}</InlineMessage>}
+        <PrimaryButton label="Terminar sessão" loading={signingOut} onPress={() => { void signOut(); }} />
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

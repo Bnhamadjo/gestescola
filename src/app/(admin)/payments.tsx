@@ -4,6 +4,7 @@ import { Can } from '@/components/ui/Can';
 import { ChoiceChips, InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
 import { buildTableDocument, exportExcelFile, exportPdfFile, type ExportRow } from '@/lib/exports';
 import { formatDate, formatFCFA } from '@/lib/formatters';
+import { getPaymentErrorMessage } from '@/lib/paymentErrors';
 import { getSupabase } from '@/lib/supabase';
 import { paymentSchema } from '@/lib/validators';
 import { useAuthStore } from '@/store/authStore';
@@ -92,7 +93,7 @@ export default function PaymentsScreen() {
         client.rpc('gestescola_current_date'),
       ]);
       if (studentResult.error) throw studentResult.error;
-      if (paymentResult.error) throw paymentResult.error;
+      if (paymentResult.error) throw new Error(getPaymentErrorMessage(paymentResult.error));
       if (schoolResult.error) throw schoolResult.error;
       if (dateResult.error) throw dateResult.error;
       if (!dateResult.data) throw new Error('Não foi possível obter a data atual da escola.');
@@ -150,7 +151,7 @@ export default function PaymentsScreen() {
         reference: parsed.data.reference?.trim() || null,
         recorded_by: profile.id,
       });
-      if (insertError) throw insertError;
+      if (insertError) throw new Error(getPaymentErrorMessage(insertError));
 
       setStudentId('');
       setStudentSearch('');
@@ -179,7 +180,7 @@ export default function PaymentsScreen() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .range(from, from + pageSize - 1);
-      if (queryError) throw queryError;
+      if (queryError) throw new Error(getPaymentErrorMessage(queryError));
       allPayments.push(...(data ?? []));
       if (!data || data.length < pageSize) return allPayments;
     }
@@ -251,7 +252,7 @@ export default function PaymentsScreen() {
       .eq('id', payment.id)
       .eq('status', 'confirmed');
     if (updateError) {
-      setError(updateError.message);
+      setError(getPaymentErrorMessage(updateError));
       return;
     }
     setNotice(`Pagamento ${payment.receipt_number} anulado; o histórico foi preservado.`);

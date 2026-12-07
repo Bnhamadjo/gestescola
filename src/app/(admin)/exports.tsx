@@ -110,7 +110,7 @@ export default function AdminExportsScreen() {
       case 'student-history': {
         const rows = await fetchAllPages<Database['public']['Tables']['student_history']['Row']>(
           (from, to) => client.from('student_history')
-            .select('id, school_id, student_id, class_id, created_by, event_type, event_date, title, description, created_at')
+            .select('id, school_id, student_id, class_id, created_by, event_type, category, event_date, title, description, created_at')
             .eq('school_id', schoolId)
             .order('event_date', { ascending: false })
             .order('id')
@@ -139,13 +139,25 @@ export default function AdminExportsScreen() {
           promotion: 'Progressão',
           status_change: 'Alteração de estado',
           note: 'Anotação',
+          daily_record: 'Acompanhamento diário',
+        };
+        const categoryLabels: Record<NonNullable<Database['public']['Tables']['student_history']['Row']['category']>, string> = {
+          attendance: 'Falta / presença',
+          behavior: 'Comportamento',
+          punctuality: 'Pontualidade',
+          positive: 'Registo positivo',
+          academic: 'Observação pedagógica',
+          health: 'Saúde',
+          other: 'Outro',
         };
         return rows.map((row) => ({
           'ID do histórico': row.id,
           'ID do aluno': row.student_id,
           Aluno: studentLabels.get(row.student_id) ?? 'Aluno indisponível',
           Data: formatDate(row.event_date),
-          Tipo: eventLabels[row.event_type],
+          Tipo: row.event_type === 'daily_record' && row.category
+            ? `${eventLabels[row.event_type]} · ${categoryLabels[row.category]}`
+            : eventLabels[row.event_type],
           Título: row.title,
           Turma: row.class_id ? classLabels.get(row.class_id) ?? 'Turma indisponível' : '',
           Descrição: row.description ?? '',
