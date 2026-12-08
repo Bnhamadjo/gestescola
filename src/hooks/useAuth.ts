@@ -11,7 +11,7 @@ export function useAuth() {
     async function loadProfile(userId: string) {
       const { data, error } = await client
         .from('profiles')
-        .select('id, school_id, role, full_name, email')
+        .select('id, school_id, role, full_name, email, active')
         .eq('id', userId)
         .single();
       if (error) {

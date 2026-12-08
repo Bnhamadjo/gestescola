@@ -3,11 +3,11 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 
 const supabaseUrl =
-  process.env.EXPO_PUBLIC_SUPABASE_URL
-  || process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL;
+  process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL
+  || process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseKey =
-  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-  || process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY;
+  process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY
+  || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 const isPlaceholder = (value: string | undefined) =>
   !value
@@ -32,7 +32,7 @@ export const supabase = isSupabaseConfigured && supabaseUrl && supabaseKey
 export function getSupabase() {
   if (!supabase) {
     throw new Error(
-      'Supabase não configurado. Defina EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.'
+      'Supabase não configurado. Defina EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL e EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY.'
     );
   }
   return supabase;

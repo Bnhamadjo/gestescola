@@ -52,8 +52,8 @@ function SupabaseSetupScreen({ colors }: { colors: ReturnType<typeof useAppTheme
           ou no arquivo .env.local para desenvolvimento local.
         </Text>
         <Text style={[styles.code, { backgroundColor: colors.surfaceMuted, color: colors.text }]}>
-          EXPO_PUBLIC_SUPABASE_URL{'\n'}
-          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+          EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL{'\n'}
+          EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY
         </Text>
         <Text style={[styles.description, { color: colors.textSecondary }]}>
           Depois, reinicie o Expo com npm run start:clear. Não use a chave
@@ -92,6 +92,14 @@ function AuthenticatedApp() {
   if (
     session
     && profile
+    && !profile.active
+  ) {
+    return <SchoolAccessBlockedScreen status="unavailable" accountInactive />;
+  }
+
+  if (
+    session
+    && profile
     && profile.role !== 'super_admin'
     && profile.school_lifecycle_status !== 'active'
   ) {
@@ -103,8 +111,10 @@ function AuthenticatedApp() {
 
 function SchoolAccessBlockedScreen({
   status,
+  accountInactive = false,
 }: {
   status: SchoolLifecycleStatus | 'unavailable';
+  accountInactive?: boolean;
 }) {
   const { colors } = useAppTheme();
   const [signingOut, setSigningOut] = useState(false);
@@ -122,17 +132,23 @@ function SchoolAccessBlockedScreen({
     }
   }
 
-  const unavailable = status === 'unavailable';
+  const unavailable = status === 'unavailable' && !accountInactive;
   return (
     <View style={[styles.setupContainer, { backgroundColor: colors.background }]}>
       <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.primaryStrong }]}>
-          {unavailable ? 'Acesso temporariamente indisponível' : 'Instituição sem acesso ativo'}
+          {accountInactive
+            ? 'Conta desativada'
+            : unavailable
+              ? 'Acesso temporariamente indisponível'
+              : 'Instituição sem acesso ativo'}
         </Text>
         <Text style={[styles.description, { color: colors.textSecondary }]}>
-          {unavailable
-            ? 'Não foi possível confirmar o estado da instituição. Por segurança, o acesso aos dados está bloqueado. Tente novamente mais tarde ou contacte o suporte.'
-            : `A instituição está ${getSchoolLifecycleLabel(status).toLowerCase()}. Os dados foram preservados, mas as contas da instituição não podem aceder ao sistema até que o superadmin a reative.`}
+          {accountInactive
+            ? 'Esta conta foi desativada por um administrador. Contacte o administrador da escola ou o superadmin para reativá-la.'
+            : unavailable
+              ? 'Não foi possível confirmar o estado da instituição. Por segurança, o acesso aos dados está bloqueado. Tente novamente mais tarde ou contacte o suporte.'
+              : `A instituição está ${getSchoolLifecycleLabel(status).toLowerCase()}. Os dados foram preservados, mas as contas da instituição não podem aceder ao sistema até que o superadmin a reative.`}
         </Text>
         {error && <InlineMessage>{error}</InlineMessage>}
         <PrimaryButton label="Terminar sessão" loading={signingOut} onPress={() => { void signOut(); }} />

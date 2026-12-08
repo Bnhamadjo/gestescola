@@ -49,6 +49,18 @@ export const schoolUserCreationSchema = z.object({
   role: z.enum(['secretary', 'finance', 'teacher', 'student', 'parent']),
 });
 
+export const profileUpdateSchema = z.object({
+  user_id: z.string().uuid(),
+  email: z.string().trim().email('Informe um e-mail válido.').max(254),
+  full_name: z.string().trim().min(2, 'Informe o nome completo.').max(120),
+  role: z.enum(['admin', 'secretary', 'finance', 'teacher', 'student', 'parent']),
+  active: z.boolean(),
+  password: z.string()
+    .min(12, 'A nova senha deve ter pelo menos 12 caracteres.')
+    .max(72, 'A nova senha deve ter no máximo 72 caracteres.')
+    .optional(),
+});
+
 export const schoolSchema = z.object({
   name: z.string().trim().min(2).max(160),
   cnpj: z.string().trim().max(40).optional(),

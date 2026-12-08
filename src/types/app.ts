@@ -8,5 +8,6 @@ export type Profile = {
   role: AppRole;
   full_name: string;
   email: string | null;
+  active: boolean;
   school_lifecycle_status?: SchoolLifecycleStatus | 'unavailable';
 };

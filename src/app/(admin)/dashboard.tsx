@@ -47,6 +47,13 @@ const schoolManagementItem = {
   accent: '#0f766e',
 } as const;
 
+const userManagementItem = {
+  href: '/(admin)/users',
+  label: 'Contas de usuários',
+  description: 'Consulte e edite os perfis e acessos das escolas.',
+  accent: '#7c3aed',
+} as const;
+
 const secretaryNavigationItems = navigationItems.filter(
   (item) => ['/(admin)/users', '/(admin)/guardians', '/(admin)/enrollments'].includes(item.href),
 );
@@ -195,7 +202,7 @@ export default function AdminDashboard() {
   ];
   const cards = role === 'super_admin' ? systemCards : schoolCards;
   const dashboardNavigation = role === 'super_admin'
-    ? [schoolManagementItem]
+    ? [schoolManagementItem, userManagementItem]
     : role === 'secretary'
       ? secretaryNavigationItems
       : role === 'finance'
