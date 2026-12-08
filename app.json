@@ -14,7 +14,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gestescola.app"
+      "bundleIdentifier": "com.gestescola.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.gestescola.app",
@@ -39,7 +42,8 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "extra": {
       "router": {
@@ -50,6 +54,12 @@
       "eas": {
         "projectId": "f0c203c7-c412-46ad-bc37-c74b7f4d4897"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f0c203c7-c412-46ad-bc37-c74b7f4d4897"
     }
   }
 }

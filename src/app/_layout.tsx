@@ -47,13 +47,13 @@ function SupabaseSetupScreen({ colors }: { colors: ReturnType<typeof useAppTheme
       <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.primaryStrong }]}>Configure o Supabase</Text>
         <Text style={[styles.description, { color: colors.textSecondary }]}>
-          O app está executando, mas faltam as credenciais do projeto. Copie
-          .env.example para .env e informe a URL do projeto e a chave anon
-          (publicável) do Supabase.
+          O app está executando, mas faltam as credenciais do projeto. Defina
+          a URL do Supabase e a chave publicável no ambiente EAS da compilação
+          ou no arquivo .env.local para desenvolvimento local.
         </Text>
         <Text style={[styles.code, { backgroundColor: colors.surfaceMuted, color: colors.text }]}>
-          EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL{'\n'}
-          EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY
+          EXPO_PUBLIC_SUPABASE_URL{'\n'}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
         </Text>
         <Text style={[styles.description, { color: colors.textSecondary }]}>
           Depois, reinicie o Expo com npm run start:clear. Não use a chave

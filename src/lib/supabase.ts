@@ -2,17 +2,24 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY;
+const supabaseUrl =
+  process.env.EXPO_PUBLIC_SUPABASE_URL
+  || process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL;
+const supabaseKey =
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  || process.env.EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY;
 
 const isPlaceholder = (value: string | undefined) =>
-  !value || value.includes('your-project') || value === 'your-anon-key';
+  !value
+  || value.includes('your-project')
+  || value === 'your-anon-key'
+  || value === 'your-publishable-key';
 
 export const isSupabaseConfigured =
-  !isPlaceholder(supabaseUrl) && !isPlaceholder(supabaseAnonKey);
+  !isPlaceholder(supabaseUrl) && !isPlaceholder(supabaseKey);
 
-export const supabase = isSupabaseConfigured && supabaseUrl && supabaseAnonKey
-  ? createClient<Database>(supabaseUrl, supabaseAnonKey, {
+export const supabase = isSupabaseConfigured && supabaseUrl && supabaseKey
+  ? createClient<Database>(supabaseUrl, supabaseKey, {
       auth: {
         storage: AsyncStorage,
         autoRefreshToken: true,
@@ -25,7 +32,7 @@ export const supabase = isSupabaseConfigured && supabaseUrl && supabaseAnonKey
 export function getSupabase() {
   if (!supabase) {
     throw new Error(
-      'Supabase não configurado. Defina EXPO_PUBLIC_GESTESCOLA_SUPABASE_URL e EXPO_PUBLIC_GESTESCOLA_SUPABASE_ANON_KEY no arquivo .env.'
+      'Supabase não configurado. Defina EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.'
     );
   }
   return supabase;

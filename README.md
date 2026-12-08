@@ -15,7 +15,7 @@ gestEscola é um SaaS multi-tenant para gestão de colégios e escolas secundár
 ## Configuração
 
 1. Crie o projeto Supabase com o nome `gestescola`.
-2. Copie `.env.example` para `.env` (`Copy-Item .env.example .env` no PowerShell) e substitua os valores de exemplo pela Project URL e pela chave `anon`/publishable do Supabase. Nunca use `service_role` no aplicativo.
+2. Copie `.env.example` para `.env.local` (`Copy-Item .env.example .env.local` no PowerShell) e substitua os valores de exemplo pela Project URL e pela chave publishable do Supabase. Para builds EAS, configure `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` nos ambientes de build correspondentes. Nunca use `service_role` no aplicativo.
 3. Reinicie o servidor Expo com `npm run start:clear` para carregar as variáveis. Sem credenciais válidas, o app mostra uma tela de configuração em vez de falhar.
 4. Em um banco novo, execute as migrations em `supabase/migrations/` na ordem 0001 a 0024. Em um banco existente, verifique primeiro o esquema e o histórico: não reaplique as migrations iniciais às cegas, pois elas não são um processo automático de conversão de qualquer esquema legado. A migração `0013_gestescola_superadmin_school_access.sql` completa o acesso do superadmin às escolas; `0014_gestescola_independent_student_records.sql` cria fichas independentes de alunos, preserva os IDs académicos existentes e migra as matrículas para o novo registo; `0015_gestescola_break_guardian_rls_recursion.sql` elimina a recursão entre as políticas RLS de alunos e responsáveis; `0016_gestescola_class_shift_values.sql` padroniza os turnos como `morning`, `afternoon` e `evening`; `0017_gestescola_classes_created_at.sql` adiciona `created_at` a `classes`; `0018_gestescola_legacy_schema_compatibility.sql` completa colunas de compatibilidade e publica a função de data do servidor; `0019_gestescola_school_lifecycle.sql` permite ao superadmin hibernar, cancelar, suprimir/arquivar e reativar instituições, regista as transições e bloqueia o acesso por RLS sem apagar dados; `0020_gestescola_announcement_insert_policy.sql` restringe a publicação de avisos a administradores e professores da escola ativa e valida o autor e a turma; `0021_gestescola_guardian_link_rls.sql` alinha a leitura dos vínculos com o ID da ficha de aluno, inclusive quando o aluno ainda não tem conta; `0022_gestescola_school_branding_student_fields.sql` habilita logotipos escolares, cartões personalizados, campos de matrícula configuráveis, fotografias privadas de alunos e registos diários de acompanhamento; `0023_gestescola_expand_profile_roles.sql` permite os perfis secretaria e finanças na restrição do papel; `0024_gestescola_school_cashflow.sql` cria o registo de despesas, o resumo de entradas/saídas/saldo e o histórico de operações de secretaria e finanças.
 5. Implante a função `gestescola-create-user` depois de aplicar as migrations. Ela cria a conta Auth sem enviar convite, configura o perfil e, para alunos, cria ou associa a ficha correspondente. Reimplante a função após alterações; ela responde ao preflight CORS para clientes web.
@@ -40,6 +40,19 @@ npx eas build --profile preview --platform all
 npx eas build --profile production --platform all
 npx eas submit --platform android --profile production
 ```
+
+### Atualizações OTA
+
+O projeto está configurado com EAS Update e canais `development`, `preview` e `production`. É necessário instalar uma nova build para incluir a configuração OTA; depois disso, alterações de JavaScript, estilos e imagens podem ser publicadas sem gerar outro APK. Alterações nativas, permissões ou atualização do SDK continuam exigindo uma nova build.
+
+Para criar e instalar a primeira build OTA interna e, futuramente, publicar atualizações de preview:
+
+```sh
+npx eas-cli@latest build --profile preview --platform android
+npx eas-cli@latest update --channel preview --message "Descrição da atualização" --environment preview
+```
+
+Para publicar no canal de produção, use `--channel production --environment production`. Atualizações OTA só chegam a builds configuradas para o mesmo canal e runtime.
 
 ### Recuperar o histórico de um banco existente
 
@@ -105,7 +118,7 @@ Se `public.audit_log` estiver ausente num banco legado, a migration `0024_gestes
 ## Checklist final
 
 - [ ] Projeto Supabase criado como `gestescola`
-- [ ] Variáveis `EXPO_PUBLIC_GESTESCOLA_*` configuradas
+- [ ] Variáveis `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` configuradas localmente e nos ambientes EAS usados
 - [ ] RLS ativada em todas as tabelas
 - [ ] Migrations 0001 a 0024 aplicadas antes de usar os novos cargos, fichas de alunos, vínculos familiares, turnos de turma, pagamentos, despesas, estados de instituição e personalização escolar
 - [ ] Registos e recibos verificados com perfis de escola, aluno e responsável
