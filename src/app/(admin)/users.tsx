@@ -3,16 +3,15 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { Can } from '@/components/ui/Can';
 import { ChoiceChips, InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
 import { getSupabase } from '@/lib/supabase';
-import { userSchema } from '@/lib/validators';
+import { schoolUserCreationSchema } from '@/lib/validators';
 import { useAuthStore } from '@/store/authStore';
 import type { Database } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 
 type UserProfile = Database['public']['Tables']['profiles']['Row'];
-type InviteRole = 'admin' | 'secretary' | 'finance' | 'teacher' | 'student' | 'parent';
+type SchoolUserRole = 'secretary' | 'finance' | 'teacher' | 'student' | 'parent';
 
-const roleOptions: { value: InviteRole; label: string }[] = [
-  { value: 'admin', label: 'Administrador' },
+const roleOptions: { value: SchoolUserRole; label: string }[] = [
   { value: 'secretary', label: 'Secretaria' },
   { value: 'finance', label: 'Finanças' },
   { value: 'teacher', label: 'Professor' },
@@ -26,7 +25,8 @@ export default function UsersScreen() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<InviteRole>('student');
+  const [password, setPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<SchoolUserRole>('secretary');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,60 +57,81 @@ export default function UsersScreen() {
     return () => { active = false; };
   }, [profile?.school_id, refreshKey]);
 
-  async function inviteUser() {
+  async function createUser() {
     setError(null);
     setNotice(null);
     if (!profile?.school_id) {
-      setError('Esta conta não está associada a uma escola. Selecione uma escola antes de convidar usuários.');
+      setError('Esta conta não está associada a uma escola. Selecione uma escola antes de criar usuários.');
       return;
     }
 
-    const parsed = userSchema.safeParse({
+    const parsed = schoolUserCreationSchema.safeParse({
       email: email.trim().toLowerCase(),
       full_name: fullName,
-      role: inviteRole,
+      password,
+      role: newUserRole,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Confira nome, e-mail e perfil.');
+      setError(parsed.error.issues[0]?.message ?? 'Confira nome, e-mail, senha e perfil.');
       return;
     }
 
     setSaving(true);
-    const { data, error: inviteError } = await getSupabase().functions.invoke('gestescola-send-invite', {
-      body: { ...parsed.data, school_id: profile.school_id },
-    });
-    setSaving(false);
-    if (inviteError) {
-      setError(inviteError.message);
-      return;
-    }
+    try {
+      const { data, error: createError } = await getSupabase().functions.invoke<{
+        id: string;
+        message: string;
+      }>('gestescola-create-user', {
+        body: { ...parsed.data, school_id: profile.school_id },
+      });
+      if (createError) throw createError;
+      if (!data?.id) throw new Error('O serviço não confirmou a criação do usuário.');
 
-    setFullName('');
-    setEmail('');
-    setNotice(data?.message ?? 'Convite enviado. O usuário receberá um e-mail para ativar a conta.');
-    setRefreshKey((key) => key + 1);
+      setFullName('');
+      setEmail('');
+      setPassword('');
+      setNotice(data.message);
+      setRefreshKey((key) => key + 1);
+    } catch (createError: unknown) {
+      setError(createError instanceof Error ? createError.message : 'Falha ao criar o usuário.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   const role = profile?.role;
   const availableRoleOptions = role === 'secretary'
     ? roleOptions.filter((option) => option.value === 'student' || option.value === 'parent')
     : roleOptions;
+  const currentRole = availableRoleOptions.some((option) => option.value === newUserRole)
+    ? newUserRole
+    : availableRoleOptions[0]?.value ?? 'secretary';
   return (
     <Can role={['admin', 'secretary']} currentRole={role}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <View>
           <Text style={styles.title}>Usuários</Text>
-          <Text style={styles.subtitle}>Convide pessoas e acompanhe os perfis da escola.</Text>
+          <Text style={styles.subtitle}>Crie acessos da escola e atribua o perfil adequado a cada pessoa.</Text>
         </View>
 
         <View style={styles.form}>
-          <Text style={styles.sectionTitle}>Convidar usuário</Text>
+          <Text style={styles.sectionTitle}>Criar acesso</Text>
           <TextField label="Nome completo" value={fullName} onChangeText={setFullName} placeholder="Nome da pessoa" />
           <TextField label="E-mail" value={email} onChangeText={setEmail} placeholder="pessoa@escola.com" keyboardType="email-address" />
-          <ChoiceChips label="Perfil de acesso" value={inviteRole} options={availableRoleOptions} onChange={setInviteRole} />
+          <TextField
+            label="Senha inicial (mínimo 12 caracteres)"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Defina uma senha forte"
+            secureTextEntry
+          />
+          <ChoiceChips label="Perfil de acesso" value={currentRole} options={availableRoleOptions} onChange={setNewUserRole} />
+          <Text style={styles.muted}>
+            A conta fica ativa sem envio de convite. Partilhe a senha inicial por um canal seguro. A secretaria pode criar apenas alunos e responsáveis; só o superadmin cria outros administradores.
+          </Text>
           {error && <InlineMessage>{error}</InlineMessage>}
           {notice && <InlineMessage variant="success">{notice}</InlineMessage>}
-          <PrimaryButton label="Enviar convite" loading={saving} onPress={() => { void inviteUser(); }} />
+          <PrimaryButton label="Criar usuário" loading={saving} onPress={() => { void createUser(); }} />
         </View>
 
         <View style={styles.listHeader}>
@@ -163,7 +184,7 @@ const baseStyles = StyleSheet.create({
   userCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
   userCopy: { flex: 1, gap: 4 },
   userName: { color: '#0f172a', fontSize: 15, fontWeight: '700' },
-  muted: { color: '#64748b', fontSize: 14 },
+  muted: { color: '#64748b', fontSize: 14, lineHeight: 20 },
   badge: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: '#dbeafe' },
   badgeText: { color: '#1d4ed8', fontSize: 12, fontWeight: '700' },
   inactive: { color: '#b45309', fontSize: 12, fontWeight: '700' },

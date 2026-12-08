@@ -17,9 +17,9 @@ gestEscola é um SaaS multi-tenant para gestão de colégios e escolas secundár
 1. Crie o projeto Supabase com o nome `gestescola`.
 2. Copie `.env.example` para `.env` (`Copy-Item .env.example .env` no PowerShell) e substitua os valores de exemplo pela Project URL e pela chave `anon`/publishable do Supabase. Nunca use `service_role` no aplicativo.
 3. Reinicie o servidor Expo com `npm run start:clear` para carregar as variáveis. Sem credenciais válidas, o app mostra uma tela de configuração em vez de falhar.
-4. Em um banco novo, execute as migrations em `supabase/migrations/` na ordem 0001 a 0022. Em um banco existente, verifique primeiro o esquema e o histórico: não reaplique as migrations iniciais às cegas, pois elas não são um processo automático de conversão de qualquer esquema legado. A migração `0013_gestescola_superadmin_school_access.sql` completa o acesso do superadmin às escolas; `0014_gestescola_independent_student_records.sql` cria fichas independentes de alunos, preserva os IDs académicos existentes e migra as matrículas para o novo registo; `0015_gestescola_break_guardian_rls_recursion.sql` elimina a recursão entre as políticas RLS de alunos e responsáveis; `0016_gestescola_class_shift_values.sql` padroniza os turnos como `morning`, `afternoon` e `evening`; `0017_gestescola_classes_created_at.sql` adiciona `created_at` a `classes`; `0018_gestescola_legacy_schema_compatibility.sql` completa colunas de compatibilidade e publica a função de data do servidor; `0019_gestescola_school_lifecycle.sql` permite ao superadmin hibernar, cancelar, suprimir/arquivar e reativar instituições, regista as transições e bloqueia o acesso por RLS sem apagar dados; `0020_gestescola_announcement_insert_policy.sql` restringe a publicação de avisos a administradores e professores da escola ativa e valida o autor e a turma; `0021_gestescola_guardian_link_rls.sql` alinha a leitura dos vínculos com o ID da ficha de aluno, inclusive quando o aluno ainda não tem conta; `0022_gestescola_school_branding_student_fields.sql` habilita logotipos escolares, cartões personalizados, campos de matrícula configuráveis, fotografias privadas de alunos e registos diários de acompanhamento.
-5. Implante as funções `gestescola-create-user` e `gestescola-send-invite` depois de aplicar as migrations. A função de convites também cria a ficha do aluno quando o perfil convidado é um aluno. Reimplante-as após alterações; ambas tratam preflight CORS para clientes web.
-6. Defina `GESTESCOLA_SITE_URL` para a URL de deep link ou web usada no convite.
+4. Em um banco novo, execute as migrations em `supabase/migrations/` na ordem 0001 a 0024. Em um banco existente, verifique primeiro o esquema e o histórico: não reaplique as migrations iniciais às cegas, pois elas não são um processo automático de conversão de qualquer esquema legado. A migração `0013_gestescola_superadmin_school_access.sql` completa o acesso do superadmin às escolas; `0014_gestescola_independent_student_records.sql` cria fichas independentes de alunos, preserva os IDs académicos existentes e migra as matrículas para o novo registo; `0015_gestescola_break_guardian_rls_recursion.sql` elimina a recursão entre as políticas RLS de alunos e responsáveis; `0016_gestescola_class_shift_values.sql` padroniza os turnos como `morning`, `afternoon` e `evening`; `0017_gestescola_classes_created_at.sql` adiciona `created_at` a `classes`; `0018_gestescola_legacy_schema_compatibility.sql` completa colunas de compatibilidade e publica a função de data do servidor; `0019_gestescola_school_lifecycle.sql` permite ao superadmin hibernar, cancelar, suprimir/arquivar e reativar instituições, regista as transições e bloqueia o acesso por RLS sem apagar dados; `0020_gestescola_announcement_insert_policy.sql` restringe a publicação de avisos a administradores e professores da escola ativa e valida o autor e a turma; `0021_gestescola_guardian_link_rls.sql` alinha a leitura dos vínculos com o ID da ficha de aluno, inclusive quando o aluno ainda não tem conta; `0022_gestescola_school_branding_student_fields.sql` habilita logotipos escolares, cartões personalizados, campos de matrícula configuráveis, fotografias privadas de alunos e registos diários de acompanhamento; `0023_gestescola_expand_profile_roles.sql` permite os perfis secretaria e finanças na restrição do papel; `0024_gestescola_school_cashflow.sql` cria o registo de despesas, o resumo de entradas/saídas/saldo e o histórico de operações de secretaria e finanças.
+5. Implante a função `gestescola-create-user` depois de aplicar as migrations. Ela cria a conta Auth sem enviar convite, configura o perfil e, para alunos, cria ou associa a ficha correspondente. Reimplante a função após alterações; ela responde ao preflight CORS para clientes web.
+6. A função antiga `gestescola-send-invite` só é necessária para integrações legadas que ainda enviem convites por e-mail; o app atual cria contas diretamente e não depende dela.
 7. Crie o primeiro usuário superadmin no Supabase Auth e associe o perfil e as claims `role = super_admin` e `school_id = null`. Esse passo inicial é feito uma única vez pelo operador do projeto.
 8. Entre como superadmin, abra **Gestão do sistema → Escolas**, cadastre cada escola e crie o acesso do respetivo administrador. Defina uma senha inicial forte e entregue-a por um canal seguro. Nenhum e-mail é enviado; o endereço fica marcado como confirmado sem verificação, então confira-o com o administrador antes de criar a conta. O superadmin também pode hibernar, cancelar, suprimir/arquivar e reativar uma instituição; qualquer estado não ativo bloqueia o acesso das contas associadas, mantém os dados e pode ser revertido.
 9. As policies usam as claims protegidas do JWT, não consultam `profiles` para obter o papel. Após qualquer alteração manual de claims, termine a sessão e entre novamente.
@@ -33,16 +33,28 @@ npm run typecheck
 npm run lint
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
-npx supabase functions deploy gestescola-create-user --remote=YOUR_PROJECT_REF
-npx supabase functions deploy gestescola-send-invite --remote=YOUR_PROJECT_REF
+npx supabase db push --remote
+npx supabase functions deploy gestescola-create-user --project-ref YOUR_PROJECT_REF
 npx eas build --profile development --platform android
 npx eas build --profile preview --platform all
 npx eas build --profile production --platform all
 npx eas submit --platform android --profile production
 ```
 
+### Recuperar o histórico de um banco existente
+
+Se `npx supabase migration list --remote` mostrar o histórico remoto vazio, mas o banco já contiver as alterações das migrations antigas, faça primeiro um backup e compare o esquema, as funções e as políticas RLS com os arquivos em `supabase/migrations/`. **Não execute este reparo se não tiver confirmado que as migrations 0001 a 0022 já estão refletidas no banco.** Para este projeto existente, depois dessa confirmação, registre somente o histórico como aplicado e deixe as migrations 0023 e 0024 serem executadas normalmente:
+
+```powershell
+npx supabase migration repair --status applied --remote 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020 0021 0022
+npx supabase db push --remote
+```
+
+O reparo altera apenas o histórico de migrations; não cria nem corrige objetos SQL. O `db push` seguinte aplica as migrations 0023 e 0024. Se a comparação encontrar diferenças nas migrations anteriores, pare e faça uma migration de compatibilidade específica antes de reparar o histórico.
+
 ## Regras de negócio
+
+Se `public.audit_log` estiver ausente num banco legado, a migration `0024_gestescola_school_cashflow.sql` cria a tabela com a estrutura usada pelo histórico de auditoria antes de aplicar suas políticas e gatilhos.
 
 - **RN-01:** isolamento obrigatório por `school_id` e RLS.
 - **RN-02:** uma matrícula ativa por aluno/turma.
@@ -54,7 +66,7 @@ npx eas submit --platform android --profile production
 - **RN-08:** professor registra apenas no dia atual; administrador corrige retroativo.
 - **RN-09:** responsável acessa somente filhos vinculados em `guardians`.
 - **RN-10:** exclusão lógica por `active = false`.
-- **RN-11:** onboarding controlado; superadmin cria diretamente administradores escolares, e os demais perfis são convidados pela escola.
+- **RN-11:** onboarding controlado; superadmin cria administradores escolares, administrador da escola cria secretaria, finanças, professores, alunos e responsáveis, e a secretaria só cria alunos e responsáveis; as contas são criadas sem envio de convite e a senha inicial deve ser entregue por canal seguro.
 - **RN-12:** notas ficam imutáveis após 30 dias, salvo edição administrativa com justificativa registrada.
 - **RN-13:** pagamentos são registados manualmente em XOF (FCFA), sem gateway; recibos anulados permanecem no histórico de auditoria.
 - **RN-14:** exportações respeitam escola e papel, e os valores monetários são apresentados em FCFA sem casas decimais.
@@ -64,13 +76,15 @@ npx eas submit --platform android --profile production
 - **RN-18:** somente o superadmin altera o ciclo de vida da instituição. Hibernar, cancelar e suprimir/arquivar bloqueia o acesso de todas as contas da escola sem apagar dados; a reativação restaura o acesso e cada transição é auditada.
 - **RN-19:** administradores escolares configuram a identidade visual dos cartões e os campos de matrícula; campos desativados deixam de aparecer em novos formulários, mas os valores já guardados são preservados.
 - **RN-20:** administradores e secretaria podem adicionar registos datados de comportamento, assiduidade, observações positivas, pedagógicas ou outras à ficha do aluno; a frequência quantitativa continua no módulo próprio.
+- **RN-21:** finanças e administradores registam entradas por pagamentos e saídas por despesas em XOF; anulações preservam os registos e o fluxo mensal apresenta apenas movimentos confirmados.
+- **RN-22:** o administrador acompanha a atividade da secretaria e finanças; operações nos módulos escolares e financeiros registam o autor e a hora, e ações administrativas são atribuídas à própria conta do administrador.
 
 ## Matriz RBAC
 
 | Recurso | super_admin | admin | secretaria | finanças | teacher | student | parent |
 |---|---|---|---|---|---|---|---|
 | Escolas | Cria, atribui administradores e gere estados | Própria | Não gerencia | Não gerencia | Não gerencia | Não gerencia | Não gerencia |
-| Perfis | Todos | Própria escola | Convida alunos/responsáveis | Consulta apenas nomes de alunos para recibos | Própria escola, leitura | Próprio | Próprio |
+| Perfis | Todos | Cria os perfis operacionais da escola | Cria alunos/responsáveis | Consulta apenas nomes de alunos para recibos | Própria escola, leitura | Próprio | Próprio |
 | Fichas e histórico do aluno | Todas | Gere a escola | Cria fichas, matrículas e vínculos | Consulta apenas nomes para recibos | Consulta alunos das turmas atribuídas | Própria ficha vinculada | Fichas dos filhos vinculados |
 | Turmas/matrículas/vínculos | Todas | Gerencia escola | Gere matrículas e vínculos familiares | Não | Consulta atribuídas | Próprio | Filhos |
 | Notas/frequência | Todas | Todas da escola | Não | Não | Atribuições | Próprias | Filhos |
@@ -80,11 +94,12 @@ npx eas submit --platform android --profile production
 ## Segurança e publicação
 
 - Nunca inclua `SUPABASE_SERVICE_ROLE_KEY` no app Expo.
-- Configure redirects no Supabase antes de ativar `gestescola-send-invite`.
-- Reimplante `gestescola-send-invite` e `gestescola-create-user` após alterações; ambas tratam preflight CORS para clientes web.
+- Não compartilhe senhas iniciais em comunicados ou canais públicos; entregue-as por um canal seguro.
+- Reimplante `gestescola-create-user` após alterações; a função responde ao preflight CORS para clientes web.
 - `expo-notifications` exige development build ou build EAS.
 - Execute migrations antes do primeiro login.
-- Aplique a migration 0019 antes de atualizar o app e reimplante as Edge Functions `gestescola-create-user` e `gestescola-send-invite`; o bloqueio de sessão e RLS depende do estado atualizado no banco.
+- Aplique as migrations antes de atualizar o app e reimplante `gestescola-create-user`; o bloqueio de sessão e RLS depende do estado atualizado no banco.
+- Despesas só podem ser lançadas e anuladas por finanças ou administrador da escola; o histórico não deve ser apagado.
 - Use HTTPS em produção e habilite secrets de Edge Functions no painel.
 
 ## Checklist final
@@ -92,7 +107,7 @@ npx eas submit --platform android --profile production
 - [ ] Projeto Supabase criado como `gestescola`
 - [ ] Variáveis `EXPO_PUBLIC_GESTESCOLA_*` configuradas
 - [ ] RLS ativada em todas as tabelas
-- [ ] Migrations 0001 a 0022 aplicadas antes de usar os novos cargos, fichas de alunos, vínculos familiares, turnos de turma, pagamentos, estados de instituição e personalização escolar
+- [ ] Migrations 0001 a 0024 aplicadas antes de usar os novos cargos, fichas de alunos, vínculos familiares, turnos de turma, pagamentos, despesas, estados de instituição e personalização escolar
 - [ ] Registos e recibos verificados com perfis de escola, aluno e responsável
 - [ ] Policies revisadas com usuários de todos os perfis
 - [ ] Buckets `gestescola-avatars` e `gestescola-documents` configurados

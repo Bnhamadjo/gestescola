@@ -8,7 +8,7 @@ import { formatClassShift } from '@/lib/classShifts';
 import { buildTableDocument, escapeHtml, exportPdfFile } from '@/lib/exports';
 import { getSupabase } from '@/lib/supabase';
 import { uploadSchoolImage } from '@/lib/schoolImages';
-import { enrollmentSchema, studentSchema, userSchema } from '@/lib/validators';
+import { enrollmentSchema, schoolUserCreationSchema, studentSchema } from '@/lib/validators';
 import { useAuthStore } from '@/store/authStore';
 import type { Database, Json } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
@@ -149,6 +149,7 @@ export default function EnrollmentsScreen() {
     error: string | null;
   } | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
+  const [accountPassword, setAccountPassword] = useState('');
   const [schoolName, setSchoolName] = useState('Escola');
   const [schoolCardSettings, setSchoolCardSettings] = useState<SchoolCardSettings | null>(null);
   const [studentFields, setStudentFields] = useState<StudentField[]>([]);
@@ -535,38 +536,44 @@ export default function EnrollmentsScreen() {
     }
   }
 
-  async function inviteStudentAccount() {
+  async function createStudentAccount() {
     setError(null);
     setNotice(null);
     if (!selectedDocumentStudent || !schoolId) {
-      setError('Selecione uma ficha e uma escola antes de enviar o convite.');
+      setError('Selecione uma ficha e uma escola antes de criar a conta.');
       return;
     }
-    const parsed = userSchema.safeParse({
+    const parsed = schoolUserCreationSchema.safeParse({
       email: accountEmail.trim().toLowerCase(),
       full_name: selectedDocumentStudent.full_name,
+      password: accountPassword,
       role: 'student',
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Informe um e-mail válido para a conta do aluno.');
+      setError(parsed.error.issues[0]?.message ?? 'Informe um e-mail e uma senha inicial válida para a conta do aluno.');
       return;
     }
 
     setLinkingAccount(true);
     try {
-      const { data, error: inviteError } = await getSupabase().functions.invoke('gestescola-send-invite', {
+      const { data, error: createError } = await getSupabase().functions.invoke<{
+        id: string;
+        message: string;
+      }>('gestescola-create-user', {
         body: {
           ...parsed.data,
           school_id: schoolId,
           student_id: selectedDocumentStudent.id,
         },
       });
-      if (inviteError) throw inviteError;
-      setNotice(data?.message ?? 'Convite enviado e ficha do aluno vinculada.');
+      if (createError) throw createError;
+      if (!data?.id) throw new Error('O serviço não confirmou a criação da conta.');
+      setAccountPassword('');
+      setNotice(data.message);
       setLoading(true);
       setRefreshKey((key) => key + 1);
-    } catch (inviteError: unknown) {
-      setError(inviteError instanceof Error ? inviteError.message : 'Falha ao vincular a conta do aluno.');
+    } catch (createError: unknown) {
+      setError(createError instanceof Error ? createError.message : 'Falha ao criar e vincular a conta do aluno.');
     } finally {
       setLinkingAccount(false);
     }
@@ -951,6 +958,7 @@ ${schoolContact ? `<footer class="school-contact">${escapeHtml(schoolContact)}</
               onPress={() => {
                 setDocumentStudentId(student.id);
                 setAccountEmail(student.email ?? '');
+                setAccountPassword('');
               }}
               style={[styles.option, documentStudentId === student.id && styles.optionSelected]}
             >
@@ -967,11 +975,21 @@ ${schoolContact ? `<footer class="school-contact">${escapeHtml(schoolContact)}</
                 <>
                   <Text style={styles.sectionTitle}>Vincular conta de acesso (opcional)</Text>
                   <TextField label="E-mail do aluno" value={accountEmail} onChangeText={setAccountEmail} placeholder="aluno@exemplo.com" keyboardType="email-address" />
+                  <TextField
+                    label="Senha inicial (mínimo 12 caracteres)"
+                    value={accountPassword}
+                    onChangeText={setAccountPassword}
+                    placeholder="Defina uma senha forte"
+                    secureTextEntry
+                  />
+                  <Text style={styles.muted}>
+                    A conta será criada sem convite e vinculada a esta ficha. Partilhe a senha inicial por um canal seguro.
+                  </Text>
                   <PrimaryButton
-                    label={linkingAccount ? 'A enviar convite…' : 'Enviar convite e vincular conta'}
+                    label={linkingAccount ? 'A criar conta…' : 'Criar conta e vincular ficha'}
                     loading={linkingAccount}
                     disabled={role !== 'admin' && role !== 'secretary'}
-                    onPress={() => { void inviteStudentAccount(); }}
+                    onPress={() => { void createStudentAccount(); }}
                   />
                 </>
               )}

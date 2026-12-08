@@ -175,7 +175,7 @@ export default function GuardiansScreen() {
               <Text style={[styles.optionText, parentId === item.id && styles.optionTextSelected]}>{item.full_name}</Text>
             </TouchableOpacity>
           ))}
-          {parentSearch.trim() && filteredParents.length === 0 && (
+          {parentSearch.trim().length > 0 && filteredParents.length === 0 && (
             <Text style={styles.muted}>Nenhum responsável corresponde à pesquisa.</Text>
           )}
           <TextField
@@ -195,7 +195,7 @@ export default function GuardiansScreen() {
               <Text style={[styles.optionText, studentId === item.id && styles.optionTextSelected]}>{item.full_name}</Text>
             </TouchableOpacity>
           ))}
-          {studentSearch.trim() && filteredStudents.length === 0 && (
+          {studentSearch.trim().length > 0 && filteredStudents.length === 0 && (
             <Text style={styles.muted}>Nenhum aluno corresponde à pesquisa.</Text>
           )}
           <TextField

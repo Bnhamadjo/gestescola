@@ -40,6 +40,15 @@ export const schoolAdminCreationSchema = z.object({
     .max(72, 'A senha inicial deve ter no máximo 72 caracteres.'),
 });
 
+export const schoolUserCreationSchema = z.object({
+  email: z.string().trim().email('Informe um e-mail válido.'),
+  full_name: z.string().trim().min(2, 'Informe o nome completo.').max(120),
+  password: z.string()
+    .min(12, 'A senha inicial deve ter pelo menos 12 caracteres.')
+    .max(72, 'A senha inicial deve ter no máximo 72 caracteres.'),
+  role: z.enum(['secretary', 'finance', 'teacher', 'student', 'parent']),
+});
+
 export const schoolSchema = z.object({
   name: z.string().trim().min(2).max(160),
   cnpj: z.string().trim().max(40).optional(),
@@ -113,6 +122,16 @@ export const paymentSchema = z.object({
   amount: z.coerce.number().int().positive().max(999999999999),
   payment_method: z.enum(['cash', 'bank_transfer', 'mobile_money', 'check', 'other']),
   purpose: z.string().trim().min(2).max(120),
+  payment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reference: z.string().trim().max(120).optional(),
+});
+
+export const expenseSchema = z.object({
+  category: z.enum(['salaries', 'utilities', 'supplies', 'maintenance', 'transport', 'food', 'other']),
+  payee: z.string().trim().max(160).optional(),
+  description: z.string().trim().min(2).max(200),
+  amount: z.coerce.number().int().positive().max(999999999999),
+  payment_method: z.enum(['cash', 'bank_transfer', 'mobile_money', 'check', 'other']),
   payment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   reference: z.string().trim().max(120).optional(),
 });
