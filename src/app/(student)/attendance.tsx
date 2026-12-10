@@ -90,7 +90,7 @@ export default function StudentAttendanceScreen() {
             <View style={styles.copy}>
               <Text style={styles.className}>{item.className}</Text>
               <Text style={styles.muted}>{formatDate(item.date)}</Text>
-              {item.notes && <Text style={styles.notes}>{item.notes}</Text>}
+              {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
             </View>
             <Text style={[styles.status, statusStyles[item.status]]}>{statusLabel(item.status)}</Text>
           </View>

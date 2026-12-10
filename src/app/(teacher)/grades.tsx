@@ -1,15 +1,38 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Can } from '@/components/ui/Can';
-import { InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
+import { ChoiceChips, InlineMessage, PrimaryButton, TextField } from '@/components/ui/FormControls';
 import { useClassRoster, useTeachingAssignments } from '@/hooks/useTeachingAssignments';
 import { getSupabase } from '@/lib/supabase';
-import { gradeSchema } from '@/lib/validators';
+import {
+  GRADE_ASSESSMENT_TYPES,
+  GRADE_TERMS,
+  gradeSchema,
+  type GradeAssessmentType,
+  type GradeTerm,
+} from '@/lib/validators';
 import { useAuthStore } from '@/store/authStore';
 import type { Database } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 
 type Grade = Database['public']['Tables']['grades']['Row'];
+
+const assessmentLabels: Record<GradeAssessmentType, string> = {
+  exam: 'Prova',
+  quiz: 'Teste',
+  assignment: 'Trabalho',
+  project: 'Projeto',
+};
+
+const assessmentOptions = GRADE_ASSESSMENT_TYPES.map((value) => ({
+  value,
+  label: assessmentLabels[value],
+}));
+
+const termOptions = GRADE_TERMS.map((value) => ({
+  value,
+  label: `${value}º`,
+}));
 
 export default function TeacherGradesScreen() {
   const styles = useThemedStyles(baseStyles);
@@ -19,8 +42,8 @@ export default function TeacherGradesScreen() {
   const assignment = assignments.find((item) => item.id === assignmentId) ?? null;
   const { students, loading: studentsLoading, error: studentsError } = useClassRoster(assignment?.class_id ?? null);
   const [studentId, setStudentId] = useState('');
-  const [term, setTerm] = useState('1');
-  const [assessmentType, setAssessmentType] = useState('Prova');
+  const [term, setTerm] = useState<GradeTerm>('1');
+  const [assessmentType, setAssessmentType] = useState<GradeAssessmentType>('exam');
   const [score, setScore] = useState('');
   const [weight, setWeight] = useState('1');
   const [grades, setGrades] = useState<Grade[]>([]);
@@ -109,7 +132,7 @@ export default function TeacherGradesScreen() {
         <View style={styles.form}>
           <Text style={styles.sectionTitle}>Turma e disciplina</Text>
           {assignmentsLoading && <Text style={styles.muted}>Carregando atribuições…</Text>}
-          {assignmentsError && <InlineMessage>{assignmentsError}</InlineMessage>}
+          {assignmentsError ? <InlineMessage>{assignmentsError}</InlineMessage> : null}
           {assignments.map((item) => (
             <TouchableOpacity
               key={item.id}
@@ -137,7 +160,7 @@ export default function TeacherGradesScreen() {
             <>
               <Text style={styles.sectionTitle}>Aluno</Text>
               {studentsLoading && <Text style={styles.muted}>Carregando alunos matriculados…</Text>}
-              {studentsError && <InlineMessage>{studentsError}</InlineMessage>}
+              {studentsError ? <InlineMessage>{studentsError}</InlineMessage> : null}
               {students.map((student) => (
                 <TouchableOpacity
                   key={student.id}
@@ -150,7 +173,11 @@ export default function TeacherGradesScreen() {
                   <Text style={[styles.optionTitle, studentId === student.id && styles.optionTextSelected]}>
                     {student.full_name}
                   </Text>
-                  {student.email && <Text style={[styles.optionMeta, studentId === student.id && styles.optionTextSelected]}>{student.email}</Text>}
+                  {student.email ? (
+                    <Text style={[styles.optionMeta, studentId === student.id && styles.optionTextSelected]}>
+                      {student.email}
+                    </Text>
+                  ) : null}
                 </TouchableOpacity>
               ))}
               {!studentsLoading && students.length === 0 && !studentsError && (
@@ -159,21 +186,21 @@ export default function TeacherGradesScreen() {
             </>
           )}
 
-          {assignment && studentId && (
+          {assignment && studentId ? (
             <>
               <Text style={styles.sectionTitle}>Avaliação</Text>
-              <TextField label="Período" value={term} onChangeText={setTerm} placeholder="Ex.: 1.º trimestre" />
-              <TextField label="Tipo de avaliação" value={assessmentType} onChangeText={setAssessmentType} placeholder="Prova, trabalho…" />
+              <ChoiceChips label="Período" value={term} options={termOptions} onChange={setTerm} />
+              <ChoiceChips label="Tipo de avaliação" value={assessmentType} options={assessmentOptions} onChange={setAssessmentType} />
               <TextField label="Nota (0 a 20)" value={score} onChangeText={setScore} keyboardType="decimal-pad" placeholder="Ex.: 15,5" />
               <TextField label="Peso" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="1" />
-              {error && <InlineMessage>{error}</InlineMessage>}
-              {notice && <InlineMessage variant="success">{notice}</InlineMessage>}
+              {error ? <InlineMessage>{error}</InlineMessage> : null}
+              {notice ? <InlineMessage variant="success">{notice}</InlineMessage> : null}
               <PrimaryButton label="Registrar nota" loading={saving} onPress={() => { void saveGrade(); }} />
             </>
-          )}
+          ) : null}
         </View>
 
-        {assignment && studentId && (
+        {assignment && studentId ? (
           <View style={styles.history}>
             <Text style={styles.sectionTitle}>Histórico de avaliações</Text>
             {gradesFor !== `${assignment.id}:${studentId}` && <Text style={styles.muted}>Carregando notas…</Text>}
@@ -181,14 +208,17 @@ export default function TeacherGradesScreen() {
             {gradesFor === `${assignment.id}:${studentId}` && grades.map((grade) => (
               <View key={grade.id} style={styles.gradeRow}>
                 <View style={styles.gradeCopy}>
-                  <Text style={styles.gradeTitle}>{grade.assessment_type} · Período {grade.term}</Text>
+                  <Text style={styles.gradeTitle}>
+                    {assessmentOptions.find((option) => option.value === grade.assessment_type)?.label ?? grade.assessment_type}
+                    {' · '}Período {grade.term}
+                  </Text>
                   <Text style={styles.muted}>Peso {grade.weight} · {new Date(grade.created_at).toLocaleDateString()}</Text>
                 </View>
                 <Text style={styles.gradeScore}>{Number(grade.score).toFixed(2)}</Text>
               </View>
             ))}
           </View>
-        )}
+        ) : null}
       </ScrollView>
     </Can>
   );

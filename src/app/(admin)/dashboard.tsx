@@ -30,6 +30,7 @@ const navigationItems = [
   { href: '/(admin)/guardians', label: 'Vínculos familiares', description: 'Associe responsáveis aos alunos.', accent: '#db2777' },
   { href: '/(admin)/classes', label: 'Turmas', description: 'Cadastre e gerencie turmas.', accent: '#0891b2' },
   { href: '/(admin)/subjects', label: 'Disciplinas', description: 'Organize as disciplinas oferecidas.', accent: '#16a34a' },
+  { href: '/(admin)/teaching-assignments', label: 'Atribuições pedagógicas', description: 'Associe professores a turmas e disciplinas.', accent: '#7c3aed' },
   { href: '/(admin)/enrollments', label: 'Matrículas', description: 'Matricule alunos e atualize vínculos.', accent: '#ea580c' },
   { href: '/(admin)/school-settings', label: 'Definições da escola', description: 'Carregue o logótipo, personalize cartões e campos de matrícula.', accent: '#9333ea' },
   { href: '/(admin)/announcements', label: 'Comunicados', description: 'Publique avisos para a comunidade escolar.', accent: '#2563eb' },
@@ -37,6 +38,7 @@ const navigationItems = [
   { href: '/(admin)/expenses', label: 'Despesas', description: 'Registe e acompanhe as saídas da escola.', accent: '#c2410c' },
   { href: '/(admin)/cash-flow', label: 'Fluxo financeiro', description: 'Compare entradas, saídas e saldo por mês.', accent: '#047857' },
   { href: '/(admin)/activity', label: 'Atividade da equipa', description: 'Acompanhe operações da secretaria e finanças.', accent: '#4f46e5' },
+  { href: '/(admin)/academic-reports', label: 'Relatórios pedagógicos', description: 'Acompanhe notas e frequência por aluno, turma, disciplina ou nível.', accent: '#0f766e' },
   { href: '/(admin)/exports', label: 'Exportações', description: 'Exporte alunos, matrículas, notas e frequência.', accent: '#4f46e5' },
 ] as const;
 
@@ -55,7 +57,7 @@ const userManagementItem = {
 } as const;
 
 const secretaryNavigationItems = navigationItems.filter(
-  (item) => ['/(admin)/users', '/(admin)/guardians', '/(admin)/enrollments'].includes(item.href),
+  (item) => ['/(admin)/users', '/(admin)/guardians', '/(admin)/enrollments', '/(admin)/academic-reports'].includes(item.href),
 );
 const financeNavigationItems = navigationItems.filter(
   (item) => ['/(admin)/payments', '/(admin)/expenses', '/(admin)/cash-flow'].includes(item.href),

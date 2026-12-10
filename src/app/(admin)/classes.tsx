@@ -11,12 +11,14 @@ import type { Database } from '@/types/database';
 import { useThemedStyles } from '@/theme/useThemedStyles';
 
 type SchoolClass = Database['public']['Tables']['classes']['Row'];
+type TeacherOption = Pick<Database['public']['Tables']['profiles']['Row'], 'id' | 'school_id' | 'full_name'>;
 
 export default function ClassesScreen() {
   const styles = useThemedStyles(baseStyles);
   const role = useAuthStore((state) => state.profile?.role);
   const schoolId = useAuthStore((state) => state.profile?.school_id ?? null);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [teachers, setTeachers] = useState<TeacherOption[]>([]);
   const [name, setName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
   const [academicYear, setAcademicYear] = useState(String(new Date().getFullYear()));
@@ -25,27 +27,51 @@ export default function ClassesScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
+  const [assignmentNotice, setAssignmentNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [expandedClassId, setExpandedClassId] = useState<string | null>(null);
+  const [savingClassId, setSavingClassId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    const request = getSupabase()
-      .from('classes')
-      .select('id, school_id, name, grade_level, academic_year, shift, homeroom_teacher_id, active, created_at')
-      .order('academic_year', { ascending: false })
-      .order('name');
-    void Promise.resolve(request)
-      .then(({ data, error: queryError }) => {
+
+    async function loadClassesAndTeachers() {
+      try {
+        const { data: classData, error: classError } = await getSupabase()
+          .from('classes')
+          .select('id, school_id, name, grade_level, academic_year, shift, homeroom_teacher_id, active, created_at')
+          .order('academic_year', { ascending: false })
+          .order('name');
+        if (classError) throw classError;
         if (!active) return;
-        if (queryError) setError(queryError.message);
-        else setClasses(data ?? []);
-      })
-      .catch((queryError: unknown) => {
-        if (active) setError(queryError instanceof Error ? queryError.message : 'Falha ao carregar turmas.');
-      })
-      .finally(() => {
+        setClasses(classData ?? []);
+
+        const schoolIds = [...new Set((classData ?? []).map((item) => item.school_id))];
+        if (!schoolIds.length) {
+          setTeachers([]);
+          return;
+        }
+
+        const { data: teacherData, error: teacherError } = await getSupabase()
+          .from('profiles')
+          .select('id, school_id, full_name')
+          .eq('role', 'teacher')
+          .eq('active', true)
+          .in('school_id', schoolIds)
+          .order('full_name');
+        if (teacherError) throw teacherError;
+        if (active) setTeachers(teacherData ?? []);
+      } catch (loadError: unknown) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Falha ao carregar turmas e professores.');
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    }
+
+    void loadClassesAndTeachers();
     return () => { active = false; };
   }, [refreshKey]);
 
@@ -97,6 +123,38 @@ export default function ClassesScreen() {
     setRefreshKey((key) => key + 1);
   }
 
+  async function assignHomeroomTeacher(item: SchoolClass, teacherId: string | null) {
+    setAssignmentError(null);
+    setAssignmentNotice(null);
+    setSavingClassId(item.id);
+
+    try {
+      const { data, error: updateError } = await getSupabase()
+        .from('classes')
+        .update({ homeroom_teacher_id: teacherId })
+        .eq('id', item.id)
+        .eq('school_id', item.school_id)
+        .select('id')
+        .maybeSingle();
+      if (updateError) {
+        setAssignmentError(updateError.message);
+        return;
+      }
+      if (!data) {
+        setAssignmentError('Não foi possível atualizar o professor titular desta turma.');
+        return;
+      }
+
+      setAssignmentNotice('Professor titular atualizado.');
+      setExpandedClassId(null);
+      setRefreshKey((key) => key + 1);
+    } catch (updateError: unknown) {
+      setAssignmentError(updateError instanceof Error ? updateError.message : 'Falha ao atualizar o professor titular.');
+    } finally {
+      setSavingClassId(null);
+    }
+  }
+
   return (
     <Can role={['admin', 'super_admin']} currentRole={role}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -133,6 +191,8 @@ export default function ClassesScreen() {
             <Text style={styles.refresh}>Atualizar</Text>
           </TouchableOpacity>
         </View>
+        {assignmentError && <InlineMessage>{assignmentError}</InlineMessage>}
+        {assignmentNotice && <InlineMessage variant="success">{assignmentNotice}</InlineMessage>}
         {loading && <Text style={styles.muted}>Carregando turmas…</Text>}
         {!loading && classes.length === 0 && <Text style={styles.empty}>Nenhuma turma cadastrada.</Text>}
         {classes.map((item) => (
@@ -145,10 +205,57 @@ export default function ClassesScreen() {
               <Text style={[styles.status, item.active ? styles.active : styles.inactive]}>
                 {item.active ? 'Ativa' : 'Inativa'}
               </Text>
+              <Text style={styles.muted}>
+                Professor titular: {teachers.find((teacher) => teacher.id === item.homeroom_teacher_id)?.full_name ?? 'Não atribuído'}
+              </Text>
+              {expandedClassId === item.id && (
+                <View style={styles.teacherOptions}>
+                  <Text style={styles.muted}>Escolha o professor titular:</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: item.homeroom_teacher_id === null }}
+                    disabled={savingClassId === item.id}
+                    onPress={() => { void assignHomeroomTeacher(item, null); }}
+                    style={styles.teacherOption}
+                  >
+                    <Text style={styles.teacherName}>
+                      {item.homeroom_teacher_id === null ? 'Selecionado · Sem professor' : 'Sem professor'}
+                    </Text>
+                  </TouchableOpacity>
+                  {teachers.filter((teacher) => teacher.school_id === item.school_id).map((teacher) => (
+                    <TouchableOpacity
+                      key={teacher.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: item.homeroom_teacher_id === teacher.id }}
+                      disabled={savingClassId === item.id}
+                      onPress={() => { void assignHomeroomTeacher(item, teacher.id); }}
+                      style={styles.teacherOption}
+                    >
+                      <Text style={styles.teacherName}>
+                        {item.homeroom_teacher_id === teacher.id ? `Selecionado · ${teacher.full_name}` : teacher.full_name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  {!teachers.some((teacher) => teacher.school_id === item.school_id) && (
+                    <Text style={styles.muted}>Não há professores ativos cadastrados nesta escola.</Text>
+                  )}
+                  {savingClassId === item.id && <Text style={styles.muted}>Salvando atribuição…</Text>}
+                </View>
+              )}
             </View>
-            <TouchableOpacity onPress={() => { void toggleActive(item); }} style={styles.itemAction}>
-              <Text style={styles.refresh}>{item.active ? 'Desativar' : 'Reativar'}</Text>
-            </TouchableOpacity>
+            <View style={styles.actions}>
+              <TouchableOpacity
+                onPress={() => setExpandedClassId((current) => current === item.id ? null : item.id)}
+                style={styles.itemAction}
+              >
+                <Text style={styles.refresh}>
+                  {expandedClassId === item.id ? 'Fechar' : 'Atribuir professor'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { void toggleActive(item); }} style={styles.itemAction}>
+                <Text style={styles.refresh}>{item.active ? 'Desativar' : 'Reativar'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ))}
       </ScrollView>
@@ -167,8 +274,12 @@ const baseStyles = StyleSheet.create({
   refresh: { color: '#2563eb', fontWeight: '700' },
   item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 15, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
   itemCopy: { flex: 1, gap: 4 },
+  actions: { alignItems: 'flex-end', gap: 8 },
   itemTitle: { color: '#0f172a', fontWeight: '700', fontSize: 16 },
   itemAction: { padding: 8 },
+  teacherOptions: { gap: 8, paddingTop: 8 },
+  teacherOption: { padding: 10, borderRadius: 8, backgroundColor: '#f1f5f9' },
+  teacherName: { color: '#0f172a', fontWeight: '600' },
   muted: { color: '#64748b', fontSize: 14 },
   empty: { color: '#64748b', paddingVertical: 12 },
   status: { fontSize: 12, fontWeight: '700' },

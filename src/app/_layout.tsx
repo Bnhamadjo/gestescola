@@ -3,22 +3,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { InlineMessage, PrimaryButton } from '@/components/ui/FormControls';
+import { UpdatePrompt } from '@/components/updates/UpdatePrompt';
 import { useAuth } from '@/hooks/useAuth';
 import { getSchoolLifecycleLabel } from '@/lib/schoolLifecycle';
+import { HOME_ROUTE_BY_ROLE } from '@/lib/appRoutes';
 import type { SchoolLifecycleStatus } from '@/lib/schoolLifecycle';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeProvider';
-
-const HOME: Record<string, string> = {
-  admin: '/(admin)/dashboard',
-  secretary: '/(admin)/dashboard',
-  finance: '/(admin)/dashboard',
-  teacher: '/(teacher)/dashboard',
-  student: '/(student)/dashboard',
-  parent: '/(parent)/dashboard',
-  super_admin: '/(admin)/dashboard',
-};
 
 export default function RootLayout() {
   return (
@@ -37,6 +29,7 @@ function AppContent() {
       {isSupabaseConfigured
         ? <AuthenticatedApp />
         : <SupabaseSetupScreen colors={colors} />}
+      <UpdatePrompt />
     </>
   );
 }
@@ -77,7 +70,7 @@ function AuthenticatedApp() {
 
     if (!session && !inAuth) router.replace('/(auth)/login');
     else if (session && profile && inAuth) {
-      router.replace(HOME[profile.role]);
+      router.replace(HOME_ROUTE_BY_ROLE[profile.role]);
     }
   }, [session, profile, loading, segments, router]);
 

@@ -242,9 +242,9 @@ export default function SchoolsScreen() {
               <View style={styles.schoolHeading}>
                 <View style={styles.schoolCopy}>
                   <Text style={styles.schoolName}>{school.name}</Text>
-                  {school.cnpj && <Text style={styles.muted}>Identificação fiscal: {school.cnpj}</Text>}
-                  {school.address && <Text style={styles.muted}>{school.address}</Text>}
-                  {school.phone && <Text style={styles.muted}>{school.phone}</Text>}
+                  {school.cnpj ? <Text style={styles.muted}>Identificação fiscal: {school.cnpj}</Text> : null}
+                  {school.address ? <Text style={styles.muted}>{school.address}</Text> : null}
+                  {school.phone ? <Text style={styles.muted}>{school.phone}</Text> : null}
                 </View>
                 <Text style={[styles.status, school.lifecycle_status === 'active' ? styles.active : styles.inactive]}>
                   {getSchoolLifecycleLabel(school.lifecycle_status)}

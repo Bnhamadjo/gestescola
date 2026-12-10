@@ -43,7 +43,8 @@
           "microphonePermission": false
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-status-bar"
     ],
     "extra": {
       "router": {
@@ -56,10 +57,11 @@
       }
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/f0c203c7-c412-46ad-bc37-c74b7f4d4897"
+      "url": "https://u.expo.dev/f0c203c7-c412-46ad-bc37-c74b7f4d4897",
+      "checkAutomatically": "ON_LOAD"
     }
   }
 }

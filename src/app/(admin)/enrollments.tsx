@@ -1034,7 +1034,7 @@ ${schoolContact ? `<footer class="school-contact">${escapeHtml(schoolContact)}</
                       {dailyCategoryOptions.find((option) => option.value === item.category)?.label ?? 'Outro'}
                     </Text>
                   )}
-                  {item.description && <Text style={styles.muted}>{item.description}</Text>}
+                  {item.description ? <Text style={styles.muted}>{item.description}</Text> : null}
                 </View>
               ))}
             </View>

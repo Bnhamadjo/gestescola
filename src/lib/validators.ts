@@ -1,12 +1,23 @@
 import { z } from 'zod';
 import { CLASS_SHIFT_VALUES } from '@/lib/classShifts';
 
+export const GRADE_ASSESSMENT_TYPES = ['exam', 'quiz', 'assignment', 'project'] as const;
+export type GradeAssessmentType = typeof GRADE_ASSESSMENT_TYPES[number];
+
+export const GRADE_TERMS = ['1', '2', '3', '4'] as const;
+export type GradeTerm = typeof GRADE_TERMS[number];
+
+const postgresUuidSchema = z.string().regex(
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,
+  'Identificador inválido.',
+);
+
 export const gradeSchema = z.object({
-  student_id: z.string().uuid(),
-  subject_id: z.string().uuid(),
-  class_id: z.string().uuid(),
-  term: z.string().min(1).max(20),
-  assessment_type: z.string().min(1).max(50),
+  student_id: postgresUuidSchema,
+  subject_id: postgresUuidSchema,
+  class_id: postgresUuidSchema,
+  term: z.enum(GRADE_TERMS),
+  assessment_type: z.enum(GRADE_ASSESSMENT_TYPES),
   score: z.preprocess(
     (value) => typeof value === 'string' ? value.replace(',', '.') : value,
     z.coerce.number().min(0).max(20)
@@ -18,9 +29,9 @@ export const gradeSchema = z.object({
 });
 
 export const attendanceSchema = z.object({
-  student_id: z.string().uuid(),
-  class_id: z.string().uuid(),
-  subject_id: z.string().uuid(),
+  student_id: postgresUuidSchema,
+  class_id: postgresUuidSchema,
+  subject_id: postgresUuidSchema,
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(['present', 'absent', 'late', 'justified']),
   notes: z.string().max(500).optional(),
